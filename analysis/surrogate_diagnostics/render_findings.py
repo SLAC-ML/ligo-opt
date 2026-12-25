@@ -9,25 +9,53 @@ import base64
 import csv
 import html
 import io
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 
-def render(source, destination):
-    source, destination = Path(source), Path(destination)
-    pandoc = shutil.which("pandoc")
-    if not pandoc:
-        # pypandoc ships its executable outside PATH in some environments.
+def resolve_pandoc(executable=None):
+    """Find Pandoc independently of whether the Python environment is activated."""
+    override = executable if executable is not None else os.environ.get('PANDOC_PATH')
+    if override:
+        candidate = shutil.which(os.fspath(override))
+        if candidate:
+            return candidate
+        raise RuntimeError(f'Pandoc executable is unavailable: {override}. Saved run results are unchanged.')
+    sibling = Path(sys.executable).resolve().with_name('pandoc')
+    if sibling.is_file() and os.access(sibling, os.X_OK):
+        return str(sibling)
+    candidate = shutil.which('pandoc')
+    if candidate:
+        return candidate
+    try:
+        # An optional pypandoc installation may bundle an executable off PATH.
         import pypandoc
-        pandoc = pypandoc.get_pandoc_path()
+
+        candidate = pypandoc.get_pandoc_path()
+        if candidate and shutil.which(candidate):
+            return candidate
+    except (ImportError, OSError):
+        pass
+    raise RuntimeError(
+        'HTML rendering requires Pandoc. Install pandoc in the ligoopt environment '
+        'or set PANDOC_PATH to its executable. Saved run results are unchanged; '
+        'render the existing report.md after fixing this dependency.'
+    )
+
+
+def render(source, destination, *, template=None, pandoc=None):
+    source, destination = Path(source), Path(destination)
+    pandoc = resolve_pandoc(pandoc)
     body = subprocess.run(
         [pandoc, "--from=gfm", "--to=html5", str(source)],
         check=True, capture_output=True, text=True,
     ).stdout
-    template = source.with_name("RUN3_FINDINGS.html").read_text()
-    styles = "\n".join(re.findall(r"<style[^>]*>.*?</style>", template, re.S))
+    template_path = Path(template) if template is not None else source.with_name("RUN3_FINDINGS.html")
+    styles = "\n".join(re.findall(r"<style[^>]*>.*?</style>", template_path.read_text(), re.S))
     artifacts = []
 
     def embed_image(match):
@@ -87,5 +115,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument('--template', type=Path, help='HTML file supplying the report CSS.')
+    parser.add_argument('--pandoc', type=Path, help='Pandoc executable; otherwise use PANDOC_PATH or discovery.')
     args = parser.parse_args()
-    render(args.source, args.destination)
+    render(args.source, args.destination, template=args.template, pandoc=args.pandoc)

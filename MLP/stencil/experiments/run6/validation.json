@@ -1,0 +1,22 @@
+{
+  "status": "ready_for_user_launch",
+  "stencil_suite": {
+    "command": "/home/xuesi.ma/.conda/envs/ligoopt/bin/python -B -m unittest discover -s MLP/stencil/tests -q",
+    "tests": 115,
+    "passed": true
+  },
+  "additional_driver_selection_tests_passed": true,
+  "real_data_preflight_passed": true,
+  "preflight_report_sha256": "58e3ea406084f60672a87b5f40d2e67c8fbcd059cfb428cc94175a5703c88e18",
+  "prepared_code_sha256": {
+    "run.py": "0e7441d797663b9801e083b385ecfaa18b0bb64668eccf6c0f7bd0c33bea3703",
+    "MLP/stencil/width_run.py": "ef41074f381be044caa987326e0b4a3bbdcd4c5612c966e9ba5c52c24c67f884",
+    "MLP/stencil/preflight_width_run.py": "73ed32426376c11e8bc9579e3284cad8fa356a3f0dfa76887f6e884f3e3b26e6",
+    "MLP/stencil/training.py": "e1a657aa02a4c83217bbd3347e6be6495dd7e63fcfdc5a3000cf016f22c22c98",
+    "MLP/stencil/beam_run.py": "62290f3a9f7c3bb826e4f2e342a9959a6130a4301e5262ac8e828cacc4225399"
+  },
+  "historical_source_hashes_unchanged": true,
+  "production_output_directories_absent": true,
+  "experiment_training_started": false,
+  "pso_started": false
+}

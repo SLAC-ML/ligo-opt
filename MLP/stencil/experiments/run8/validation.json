@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "experiment": "stencil_run8_local_mc_dropout_acquisition",
+  "validated_at_utc": "2026-11-17T04:34:42.180195+00:00",
+  "status": "ready_to_launch_experiment_not_started",
+  "python_executable": "/home/xuesi.ma/.conda/envs/ligoopt/bin/python",
+  "acquisition": {
+    "method": "local_mc_dropout_uncertainty_bonus",
+    "cost_mode": "full",
+    "samples": 64,
+    "seed": 271828,
+    "seed_rule": "seed + selection_round",
+    "kappa_schedule": [
+      0.0,
+      0.0,
+      0.0,
+      0.25
+    ],
+    "local_half_width_m": [
+      270.0,
+      250.0
+    ],
+    "global_bounds_m": [
+      [
+        -4134.0,
+        -1434.0
+      ],
+      [
+        1745.0,
+        4245.0
+      ]
+    ],
+    "duplicate_tolerance_m": 0.1,
+    "invalid_draw_policy": "reject_candidate_if_any_cost_draw_invalid",
+    "base_initialization": "exact_run7_base_weights_and_frozen_preprocessing"
+  },
+  "base_initialization": {
+    "source_checkpoint": "/home/xuesi.ma/ligo-opt/MLP/stencil/models/run7/base_500_stencil.pt",
+    "source_checkpoint_sha256": "6a28a1e7b69b6883de87d81bfb7cb6b6464f622efd82c28765a9bf03ed8ffffe",
+    "weights_and_normalization": "exact_tensor_copy",
+    "new_base_optimizer_updates": 0,
+    "run7_feedback_used_for_training_or_incumbent": false
+  },
+  "initial_finesse_incumbent": {
+    "params": [
+      -2878.9015028984577,
+      2748.471577430607
+    ],
+    "finesse_reference_cost": 0.00247396258238461,
+    "source": "initial_eligible_base_training",
+    "selection_round": 0
+  },
+  "checks": [
+    {
+      "suite": "stencil_regression",
+      "tests_run": 159,
+      "status": "passed",
+      "log_sha256": "40b867cea7c0ef6c3fa0ee953fd203ac96fbe06d10150dea04c1b450bf852301"
+    },
+    {
+      "suite": "driver_seed_cost_and_renderer_compatibility",
+      "tests_run": 35,
+      "status": "passed",
+      "log_sha256": "81182454ce86d2e3013741a34171fbc929fc3e26338f5485d9a0b84ba5ce09cd"
+    },
+    {
+      "suite": "final_acquisition_and_report_integration",
+      "tests_run": 38,
+      "status": "passed",
+      "log_sha256": "8b6c9293bc484087abc8fe3a3b432b955b237bc83f67094cfc26481bfd0dea91"
+    }
+  ],
+  "real_data_preflight": {
+    "status": "passed",
+    "file": "preflight.json",
+    "sha256": "c9c252db0cfa42e668dc802f2c95be2d1f6976544232b11ab59ef84327683069"
+  },
+  "verified_behaviors": [
+    "exact_run7_base_state_tensor_copy_and_frozen_normalization",
+    "initial_incumbent_uses_only_63_eligible_base_plus17_supplemental_training_designs",
+    "fixed_shared_64_dropout_mask_bank_is_repeat_order_and_batch_invariant",
+    "acquisition_score_is_separate_from_original_physical_cost",
+    "invalid_draws_and_duplicates_are_rejected_before_finesse",
+    "selected_original_draws_are_saved_before_finesse",
+    "only_finesse_reference_cost_improves_the_incumbent",
+    "worse_reference_candidates_still_enter_finetuning",
+    "finetuning_keeps15_validation_designs_separate_and_replays_training_with_newest_weight100",
+    "model_checkpoint_chain_and_acquisition_state_follow_each_round",
+    "temporary_completed_run_report_embeds_figures_json_csv_and_baseline_metrics"
+  ],
+  "historical_artifacts_verified_unchanged": 1144,
+  "historical_manifest_sha256": "68934d5a6177f04c44108b99c88dfe8bc73dc4b17b2f7a0fe83c726f9f134f32",
+  "physical_cost_definition_unchanged": true,
+  "production_run8_data_directory_exists": false,
+  "production_run8_model_directory_exists": false,
+  "experiment_training_started": false,
+  "experiment_pso_started": false,
+  "new_experiment_finesse_power_solves": 0,
+  "manifest_sha256": "aee2f6864ffc69750f6dd955cf3e2a709d7d1491889c8e37f6cd60b3a82b4aa6",
+  "prepared_file_sha256": {
+    "run.py": "db27c7e73841fc73cb18752812fe6fc0505a7e3ef7dc6720e3848dccc0959183",
+    "MLP/stencil/acquisition.py": "9058a4017978befb7af4050faea2853c7f1666dcbcaa72a507fd798e58c46cda",
+    "MLP/stencil/acquisition_run.py": "cc9deb92e07756b5c5f99947cc1930fa6a18b06a654d09fd67ed9f5cd72dd5dd",
+    "MLP/stencil/uncertainty.py": "8c274cc83ce9f8f283aaa6f597184563871bc8ff17e194ac52cca2d680a00518",
+    "MLP/stencil/preflight_acquisition_run.py": "81d36599345374db49fdf7d5d803d386a0578a64bc17a726cff241918b6d8187",
+    "MLP/stencil/tests/test_acquisition.py": "e6ac5654dbd6152b33aa30b45ccbafd2b8e9aa681ba41cea5d81cb5677eb003f",
+    "MLP/stencil/tests/test_acquisition_run.py": "9fc9d69241ad33e40ec0740866b643c005e877046a3650a14441eadd2dd7f4e0",
+    "MLP/stencil/tests/test_acquisition_driver.py": "1c18dc1aac4f7471a12cb7cc25e0324d2a5b7d4f8e1562e90f9f41ccb0bbfcda",
+    "MLP/stencil/tests/test_fixed_dropout.py": "51a9658e59a810f7304b5db7a4d194b75846a7e4fd528a91adceadd98584b7f9",
+    "MLP/stencil/tests/test_dropout_run.py": "1456fb2da71057fa953a53702e65303a34b15c890b8b16ac75429fb74812f103",
+    "MLP/stencil/tests/test_run.py": "3aa7be95dfe1ee047415efafef0e34336ec8564f22f9c79f50249cac4140fe8d",
+    "MLP/tests/test_run_selection.py": "0a10709713f4b9faae83dfe773ceb756253753d62e73557a6c049fb6485f7160",
+    "analysis/surrogate_diagnostics/build_stencil_run8_report.py": "be33786fccaeed701c7422807f8984aae86de4c5df53c0c7fce60c8960f642de",
+    "analysis/surrogate_diagnostics/tests/test_stencil_run8_report.py": "df8ba750c04446d95638bcd292a4f4522c0e39165ea5c100320cd42ee9e0b838",
+    "MLP/stencil/experiments/run8/README.md": "60d8cc295cd5d917f58ef823e9a9e92a8329f023be6222a40dbb25a573842365",
+    "MLP/stencil/README.md": "9e45c065d41d59b97f78afd0a4d10cf8a6c52be5c4dfdd1eef118503d198f1a8",
+    "MLP/README.md": "b5003b37c543df4588083a87fd0dee2162e0ab35199dfb7f4e525ef9750b97fc",
+    "README.md": "f3cbeaddfcd08f899314ac30c26e799543f15dc79b11291b5ff1fdd9e5a8fcce",
+    "analysis/surrogate_diagnostics/README.md": "cdadb1d8dd1e70e21f59310d2e7ba6824eb6110be2aa0cf627ef049e57ba6dad"
+  }
+}

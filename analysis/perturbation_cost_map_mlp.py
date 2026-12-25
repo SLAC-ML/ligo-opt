@@ -3,14 +3,20 @@
 Run from the repository root:
     /home/xuesi.ma/.conda/envs/ligoopt/bin/python -m analysis.perturbation_cost_map_mlp
 
+Direct execution of this file also works from another working directory.
 Use --model-path to select another MLP checkpoint, --device cpu to use the CPU,
-or --output to save a separate map. Rerun to resume; --overwrite recomputes it.
+or --output to save a separate map. The default filename includes the checkpoint's
+parent directory, checkpoint stem, and detector, so runs and model stages have
+separate maps. Rerun to resume; --overwrite recomputes only the selected map.
+Stencil maps are stored under MLP/stencil/data/subspace; scalar maps retain
+their existing MLP/data/subspace location.
 In full mode, cost details are recorded beside the map in <map-name>_records.csv,
 instead of the shared full_cost_records.csv. Resuming appends new evaluations;
 --overwrite also resets this map's cost records.
 The objective follows COST_MODE and the weights in utils/calc.py, just like
 the Finesse script. Each point predicts nominal power and four perturbations with fixed
-nominal q. No full Finesse power simulations are performed.
+nominal q. Scalar and MLP/stencil checkpoints are detected automatically. No
+full Finesse power simulations are performed.
 """
 from __future__ import annotations
 
@@ -18,15 +24,19 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import sys
 
 import numpy as np
-from tqdm import tqdm
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# Python puts analysis/, rather than the repository root, on sys.path when this
+# file is launched directly. Keep project imports working for both entry points.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(REPO_ROOT))
 
 # Checkpoint selected in the notebook; edit here or pass --model-path.
 # MLP_CHECKPOINT_PATH = REPO_ROOT / "MLP/models/run1/power_predictor_ligoParams_finetuned_round40.pt"
-MLP_CHECKPOINT_PATH = REPO_ROOT / "MLP/models/run3/power_predictor_ligoParams_finetuned_round40.pt"
+MLP_CHECKPOINT_PATH = REPO_ROOT / "MLP/models/run6/power_predictor_ligoParams_finetuned_round40.pt"
 
 ITM_ROC_NOMINAL = -1934.0
 ETM_ROC_NOMINAL = 2245.0
@@ -35,10 +45,28 @@ ITM_ROC_LIST = np.linspace(ITM_ROC_NOMINAL - 2200.0, ITM_ROC_NOMINAL + 500.0, GR
 ETM_ROC_LIST = np.linspace(ETM_ROC_NOMINAL - 500.0, ETM_ROC_NOMINAL + 2000.0, GRID_SIZE)
 
 from utils.detectors import POWER_DETECTOR
+from utils.progress import progress_bar as tqdm
 
 DEFAULT_PD_NAME = POWER_DETECTOR  # Reject a checkpoint for another default objective.
 OUTPUT_DIRECTORY = REPO_ROOT / "MLP/data/subspace"
+STENCIL_OUTPUT_DIRECTORY = REPO_ROOT / "MLP/stencil/data/subspace"
 DEFAULT_SAVE_EVERY = 10
+
+
+def default_output_path(model_path, pd_name=DEFAULT_PD_NAME, cost_mode=None, *, model_kind="pointwise"):
+    """Scope a map to its checkpoint and detector without replacing older maps."""
+    if cost_mode is None:
+        from utils import calc
+        cost_mode = calc.COST_MODE
+    model_path = Path(model_path)
+    if model_kind not in {"pointwise", "stencil"}:
+        raise ValueError(f"Unknown MLP model kind {model_kind!r}.")
+    directory = STENCIL_OUTPUT_DIRECTORY if model_kind == "stencil" else OUTPUT_DIRECTORY
+    label = "mlp_stencil" if model_kind == "stencil" else "mlp"
+    return directory / (
+        f"{cost_mode}_cost_map_{label}_{model_path.parent.name}_{model_path.stem}_"
+        f"{pd_name}_{GRID_SIZE}x{GRID_SIZE}.npz"
+    )
 
 
 def full_mlp_cost(itm_roc, etm_roc, pd_name, predictor, *, full_cost_csv=None):
@@ -50,6 +78,16 @@ def full_mlp_cost(itm_roc, etm_roc, pd_name, predictor, *, full_cost_csv=None):
 
     if calc.COST_MODE not in {"design_power", "perturbation", "full"}:
         raise ValueError(f"Unknown COST_MODE in utils/calc.py: {calc.COST_MODE!r}")
+
+    if getattr(predictor, "model_kind", None) == "stencil":
+        from MLP.stencil.predictor import stencil_cost
+        from MLP.stencil.features import BEAM_MODE
+        from utils.finesse_base import gnn_base_kat
+        template = gnn_base_kat if getattr(getattr(predictor, 'model', None), 'feature_mode', None) == BEAM_MODE else base_kat
+        prediction = predictor.predict_stencil_batch(
+            [[itm_roc, etm_roc]], template,
+        )[0]
+        return stencil_cost(prediction, pd_name, full_cost_csv=full_cost_csv)
 
     nominal_kat = kat_manipulation(
         itm_roc, etm_roc, base_kat, include_aperture_maps=False
@@ -74,6 +112,23 @@ def full_mlp_cost(itm_roc, etm_roc, pd_name, predictor, *, full_cost_csv=None):
         delta, pd_name,
         full_cost_csv=full_cost_csv,
     )
+
+
+def _load_predictor(model_path, device=None):
+    """Recognize stencil checkpoints while retaining legacy scalar loading."""
+    from MLP.predictor import MLPPowerPredictor
+
+    try:
+        return MLPPowerPredictor(str(model_path), device=device)
+    except ValueError as scalar_error:
+        # Load only safe tensors/plain metadata, never an unpickled model. The
+        # explicit kind marker prevents malformed scalar files being reinterpreted.
+        import torch
+        payload = torch.load(model_path, map_location="cpu", weights_only=True)
+        if not isinstance(payload, dict) or payload.get("model_kind") != "stencil":
+            raise scalar_error
+        from MLP.stencil.predictor import StencilPowerPredictor
+        return StencilPowerPredictor(str(model_path), device=device)
 
 
 def _cost_settings():
@@ -130,6 +185,16 @@ def _load_or_initialize(output_path: Path, pd_name: str, overwrite: bool, model_
         if ("mlp_checkpoint_sha256" not in saved
                 or str(saved["mlp_checkpoint_sha256"]) != model_metadata["mlp_checkpoint_sha256"]):
             raise ValueError("Checkpoint uses a different MLP model. Choose a new --output or use --overwrite.")
+        expected_kind = model_metadata.get("mlp_model_kind", "pointwise")
+        saved_kind = str(saved["mlp_model_kind"]) if "mlp_model_kind" in saved else "pointwise"
+        if saved_kind != expected_kind:
+            raise ValueError(
+                "Checkpoint uses a different MLP model kind. "
+                "Choose a new --output or use --overwrite."
+            )
+        for key in ('feature_mode', 'feature_config_sha256'):
+            if key in model_metadata and (key not in saved or str(saved[key]) != model_metadata[key]):
+                raise ValueError('Checkpoint beam-feature configuration differs from the saved map.')
         if "cost_settings" not in saved or str(saved["cost_settings"]) != _cost_settings():
             raise ValueError(
                 f"Checkpoint cost settings are missing or differ from utils/calc.py: {output_path}. "
@@ -159,7 +224,9 @@ def parse_args(argv=None):
     parser.add_argument("--model-path", type=Path, default=MLP_CHECKPOINT_PATH)
     parser.add_argument(
         "--output", type=Path, default=None,
-        help="result .npz file (default: MLP/data/subspace/<COST_MODE>_cost_map_mlp_50x50.npz)",
+        help=("result .npz file (default: MLP/data/subspace/"
+              "<COST_MODE>_cost_map_mlp_<checkpoint-parent>_<checkpoint-stem>_<DETECTOR>_50x50.npz; "
+              "stencil checkpoints use MLP/stencil/data/subspace instead)"),
     )
     parser.add_argument("--device", default=None, help="e.g. cpu, cuda, cuda:0 (default: automatic)")
     parser.add_argument("--pd-name", default=DEFAULT_PD_NAME)
@@ -179,23 +246,30 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     from utils import calc
-    from MLP.predictor import MLPPowerPredictor
 
     if calc.COST_MODE not in {"design_power", "perturbation", "full"}:
         raise ValueError(f"Unknown COST_MODE in utils/calc.py: {calc.COST_MODE!r}")
-    predictor = MLPPowerPredictor(str(args.model_path), device=args.device)
+    predictor = _load_predictor(args.model_path, device=args.device)
     if args.pd_name is None:
         args.pd_name = predictor.detector
     elif args.pd_name != predictor.detector:
         raise ValueError(
             f"Requested detector {args.pd_name!r} differs from checkpoint detector {predictor.detector!r}."
         )
+    model_kind = "stencil" if getattr(predictor, "model_kind", None) == "stencil" else "pointwise"
     model_metadata = {
         "mlp_checkpoint_path": str(args.model_path),
         "mlp_checkpoint_sha256": hashlib.sha256(args.model_path.read_bytes()).hexdigest(),
+        "mlp_model_kind": model_kind,
     }
+    if getattr(predictor, 'feature_config', None) is not None:
+        from MLP.stencil.features import config_hash
+        model_metadata.update(feature_mode=predictor.model.feature_mode,
+                              feature_config_sha256=config_hash(predictor.feature_config))
     output_path = (
-        args.output or OUTPUT_DIRECTORY / f"{calc.COST_MODE}_cost_map_mlp_50x50.npz"
+        args.output or default_output_path(
+            args.model_path, args.pd_name, calc.COST_MODE, model_kind=model_kind,
+        )
     ).expanduser().resolve()
     if output_path == args.model_path:
         raise ValueError("The result path must differ from the model checkpoint path.")

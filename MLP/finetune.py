@@ -16,6 +16,7 @@ from utils.training_groups import read_design_group_size, validate_group_size
 from .checkpoint import load_checkpoint
 from .data import PowerDataset
 from .groups import design_row_metadata, initial_delta_scale
+from utils.progress import write as progress_write
 from .training import (
     DEFAULT_TRAINING_PARAMS, _check_output_paths, _file_sha256,
     _fit_model, _training_params,
@@ -168,7 +169,14 @@ def run_finetune(
         'loss', {'mode': 'log_smooth_l1'},
     ))
     params = _training_params(
-        hyperparams, defaults={**DEFAULT_FINETUNE_PARAMS, 'loss': inherited_loss},
+        hyperparams, defaults={
+            **DEFAULT_FINETUNE_PARAMS, 'loss': inherited_loss,
+            'checkpoint_selection': metadata.get(
+                'checkpoint_selection', metadata.get('hyperparams', {}).get(
+                    'checkpoint_selection', 'all_row_power_loss',
+                ),
+            ),
+        },
     )
     if metadata.get('current_round') != current_round - 1:
         raise ValueError(
@@ -276,7 +284,7 @@ def run_finetune(
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError('Checkpoint lacks a valid split_seed; retrain the base model.')
     torch.manual_seed(seed + current_round)
-    print(
+    progress_write(
         f'MLP round {current_round}: resume {pretrained_path.name}; '
         f'{len(new_dataset)} new rows with weight {newest_weight:g}.'
     )

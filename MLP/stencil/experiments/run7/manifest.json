@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "experiment": "stencil_run7_mc_dropout",
+  "primary_baseline": "stencil_run4",
+  "feature_mode": "rocs_v1",
+  "model_config": {
+    "input_size": 2,
+    "hidden_sizes": [
+      64,
+      64
+    ],
+    "output_size": 5,
+    "perturbation_fraction": 0.0033,
+    "dtype": "float64",
+    "feature_mode": "rocs_v1",
+    "dropout_p": 0.1
+  },
+  "trainable_parameters": 4677,
+  "base_training": {
+    "loss": {
+      "mode": "center_focused",
+      "supervision": "nominal_delta",
+      "delta_weight": 10.0,
+      "delta_scale_floor_w": 1.0,
+      "center_power": 282.09,
+      "center_width": 0.01,
+      "center_error_scale": 0.001,
+      "center_weight": 10.0
+    },
+    "checkpoint_selection": "nominal_delta_loss",
+    "batch_size": 32,
+    "weight_decay": 0.0001,
+    "save_loss_interval": 5,
+    "delta_scale_multiplier": 0.1,
+    "stability_policy": "all_five",
+    "cavity_length_m": 3994.47,
+    "n_epochs": 1000,
+    "learning_rate": 0.001,
+    "print_interval": 10
+  },
+  "finetune_training": {
+    "loss": {
+      "mode": "center_focused",
+      "supervision": "nominal_delta",
+      "delta_weight": 10.0,
+      "delta_scale_floor_w": 1.0,
+      "center_power": 282.09,
+      "center_width": 0.01,
+      "center_error_scale": 0.001,
+      "center_weight": 10.0
+    },
+    "checkpoint_selection": "nominal_delta_loss",
+    "batch_size": 32,
+    "weight_decay": 0.0001,
+    "save_loss_interval": 5,
+    "delta_scale_multiplier": 0.1,
+    "stability_policy": "all_five",
+    "cavity_length_m": 3994.47,
+    "n_epochs": 20,
+    "learning_rate": 0.0001,
+    "print_interval": 5
+  },
+  "run_controls": {
+    "INITIAL_DATA_SEED": 9302,
+    "PSO_SEED": 1729,
+    "TOTAL_ROUNDS": 40,
+    "INITIAL_DESIGN_POINTS": 100,
+    "FINETUNE_WEIGHT": 100,
+    "ITM_ROC_BOUNDS": [
+      -4134,
+      -1434
+    ],
+    "ETM_ROC_BOUNDS": [
+      1745,
+      4245
+    ],
+    "DETECTOR": "p_ITM_p2_i",
+    "PSO_SETTINGS": {
+      "pop": 20,
+      "max_iter": 100,
+      "w": 0.9,
+      "c1": 2.0,
+      "c2": 0.4,
+      "verbose": true
+    }
+  },
+  "uncertainty": {
+    "method": "mc_dropout",
+    "online_samples": 64,
+    "diagnostic_samples": 256,
+    "seed": 271828,
+    "online_seed_rule": "seed + selection_round",
+    "diagnostic_seed_rule": "seed + 10000 + stage_index * 100 + cohort_index",
+    "interval_quantile_levels": [
+      0.025,
+      0.975
+    ],
+    "pso_prediction_mode": "deterministic_dropout_off",
+    "std_definition": "sample_standard_deviation_ddof_1_not_standard_error"
+  },
+  "reference_checkpoint": "/home/xuesi.ma/ligo-opt/MLP/stencil/models/run2/base_500_stencil.pt",
+  "effective_delta_scale_w": 0.892519708813148,
+  "planned_total_optimizer_updates": 25940,
+  "diagnostic_grid": {
+    "path": "/home/xuesi.ma/ligo-opt/GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz",
+    "sha256": "711516399be75c4a4803b2870a0e1f9ff11dd287d7737bb0d6f6657ef86c189e",
+    "true_labels": "total_cost_only"
+  },
+  "source_files": {
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/base_500.h5": "66af0fc0f0122d9119e69436ab6f732308eb45ea530150564eae603758dd721d",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/initial_extra_train_85.h5": "8e661bdf5f6bfa6abc3f855e07ca45abcd95b25833a14393db867ad0cfd41b18",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/experiments/run4/manifest.json": "9389014af5a3d0b008bac9f2f9362c93ede0ff5521ea41a4165a52bb45fa45b4",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/evaluation_25.h5": "84a45e7c8fd59119fb57cbe7ea17fbfb7081503b6165b6d271b7e04cd78fdb85",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/initial_samples.csv": "675972b6b00ecbc2a8e6b9aa27e72cc9ff5a2467465a76b6e8f4f29515e63a8f",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/initial_extra_train_85_samples.csv": "1d440788dc5271984a2251931ebe439870994fc0e0a739dff7596d1c0ce01841",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/evaluation_25_samples.csv": "cb41b8b75158d55601dc1d842206ce5ee361da970688ef9ed479aa789eb6667f",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/models/run2/base_500_stencil.pt": "7695f9c87632e125d6a54dffdef6f831eea38ff6a290a20d34fc5bbe99dca44a"
+  },
+  "comparison_checkpoint_sha256": {
+    "stencil_run1_base": "0c59652dd2e91d5a26abdf8dd5f48e4f85db972a96f12aa0fc500e42e2736ecb",
+    "stencil_run1_final": "cd44985f3e397352c9a67c2887059217b3832efeeb3ee323514a6dd83b4d04fd",
+    "stencil_run2_base": "7695f9c87632e125d6a54dffdef6f831eea38ff6a290a20d34fc5bbe99dca44a",
+    "stencil_run2_final": "f2fb53264bdfa84ba63250e79d85802669b28345a1f1bd52f7beab66f490c8eb",
+    "stencil_run3_base": "fa1e73be0c570c5e31956bcc62353030b2a7ea8acbbff3a757aae0a0d6f23220",
+    "stencil_run3_final": "f8d704f5d628a3c0859893667eff85c88d319cfcfc261eb19524e6eacd191115",
+    "stencil_run4_base": "a5381dad26ff06404c808c8ce27284ef9ef62c6aef1bbfafdce4e32fda9a349a",
+    "stencil_run4_final": "2b21bd44a47fef7c5e6e34dc7f9195fe00c38873b380a7f1e236269089fce326",
+    "stencil_run6_base": "c2eae17c82180958a4bf205e6954831bf9b6e74047c5305a78efa831c05c8456",
+    "stencil_run6_final": "90d763bc2fb7026ddea76e1706d184a365a459a6041567ee4c4b98212555f020"
+  },
+  "training_designs": 80,
+  "validation_designs": 15,
+  "evaluation_designs": 5,
+  "evaluation_use": "previously_examined_common_development_cohort",
+  "new_initial_power_simulations": 0
+}

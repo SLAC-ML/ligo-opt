@@ -4,7 +4,10 @@ from utils.calc import COST_MODE, calc_cost
 from oracles import finesse_sim
 from GNN.GNN_run import GNNPowerPredictor
 from GNN.GNN_utils import model_to_nx_port, append_graph_to_h5, kat_manipulation
-from perturbation import calc_perturbed_params
+from perturbation import calc_perturbed_params, roc_perturbation_percent
+from utils.cavity_stability import (
+    DEFAULT_CAVITY_LENGTH_M, stable_stencil_mask, validate_stability_policy,
+)
 import numpy as np
 
 
@@ -101,7 +104,7 @@ def _power_output(ITM_Roc, ETM_Roc, q_value, kat, model_path=None, finetune_data
         return names, powers, qtrace_values[qtrace_idx]
 
 
-def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None, overwrite=False, evaluation_recorder=None, *, surrogate_type="GNN"):
+def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None, overwrite=False, evaluation_recorder=None, *, surrogate_type="GNN", surrogate_variant="pointwise", stability_policy=None, cavity_length_m=DEFAULT_CAVITY_LENGTH_M):
     """
     Closure factory: bakes in the fixed simulation parameters (base_kat,
     pd_name, model_path) so the returned cost_fn only
@@ -113,6 +116,14 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
         return detector names, powers, and the input beam q, so the same cost and
         fixed-q perturbation logic works for either network. With model_path=None
         this function still uses real Finesse, independent of surrogate_type.
+    surrogate_variant : {"pointwise", "stencil"}, default "pointwise"
+        The MLP stencil predicts one nominal power and four fixed-q responses
+        jointly from nominal ROCs. It uses the same objective and recorder.
+    stability_policy : {None, "legacy", "all_five"}, optional
+        None uses a stencil checkpoint's saved policy, or legacy behavior for
+        other paths. all_five rejects nominal or partner instability before
+        tracing, inference, or power simulation. A saved all_five policy cannot
+        be disabled. cavity_length_m uses the repository's signed-ROC geometry.
     evaluation_recorder : PowerEvaluationRecorder, optional
         Retain powers from the original evaluations without further inference or
         simulation. For an unconstrained PSO, strict improvement in particle order
@@ -136,8 +147,16 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
         could be leftover from an earlier, unrelated run. Pass True to delete it and
         start fresh.
     """
+    if stability_policy is not None:
+        validate_stability_policy(stability_policy)
+    # Validate cavity length before any overwrite or model loading.
+    stable_stencil_mask(np.empty((0, 2)), length_m=cavity_length_m)
     if surrogate_type not in {"GNN", "MLP"}:
         raise ValueError(f'Unknown surrogate_type {surrogate_type!r}; expected "GNN" or "MLP".')
+    if surrogate_variant not in {"pointwise", "stencil"}:
+        raise ValueError(f"Unknown surrogate_variant {surrogate_variant!r}.")
+    if surrogate_variant == "stencil" and surrogate_type != "MLP":
+        raise ValueError("The stencil variant requires surrogate_type='MLP'.")
     if EVALUATION_MODE not in VALID_EVALUATION_MODES:
         raise ValueError(
             f'Unknown EVALUATION_MODE {EVALUATION_MODE!r}; expected one of '
@@ -164,8 +183,12 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
         if surrogate_type == "MLP":
             # Import only when selected. The MLP predicts one detector, whose name
             # travels with its checkpoint; another detector requires retraining.
-            from MLP.predictor import MLPPowerPredictor
-            predictor = MLPPowerPredictor(model_path)
+            if surrogate_variant == "stencil":
+                from MLP.stencil.predictor import StencilPowerPredictor
+                predictor = StencilPowerPredictor(model_path)
+            else:
+                from MLP.predictor import MLPPowerPredictor
+                predictor = MLPPowerPredictor(model_path)
             if predictor.detector != pd_name:
                 raise ValueError(
                     f'MLP checkpoint predicts {predictor.detector!r}, '
@@ -175,6 +198,33 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
             predictor = GNNPowerPredictor(model_path)
     else:
         predictor = None
+
+    saved_policy = (
+        getattr(predictor, "stability_policy", "legacy")
+        if model_path is not None and surrogate_variant == "stencil" else "legacy"
+    )
+    effective_policy = validate_stability_policy(
+        saved_policy if stability_policy is None else stability_policy
+    )
+    if saved_policy == "all_five":
+        if effective_policy != "all_five":
+            raise ValueError("A checkpoint's saved all_five stability policy cannot be disabled.")
+        saved_length = getattr(predictor, "cavity_length_m", DEFAULT_CAVITY_LENGTH_M)
+        if float(cavity_length_m) != float(saved_length):
+            raise ValueError("Objective cavity length differs from the all_five checkpoint's saved length.")
+
+    def eligible(params_matrix):
+        return stable_stencil_mask(
+            params_matrix, perturbation_fraction=roc_perturbation_percent,
+            length_m=cavity_length_m,
+        )
+
+    def geometry_kwargs(params):
+        if effective_policy == "legacy":
+            return {}
+        return {"stability_policy": effective_policy, "nominal_rocs": params,
+                "cavity_length_m": cavity_length_m,
+                "perturbation_fraction": roc_perturbation_percent}
 
     def record(params, cost, itm_powers, etm_powers, itm_names, etm_names, delta):
         if evaluation_recorder is not None:
@@ -187,6 +237,8 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
         # PSO calls this with a single particle's position vector.
         # n_dim=2 -> unpack into the two design variables being optimized.
         ITM_Roc, ETM_Roc = params
+        if effective_policy == "all_five" and not eligible([[ITM_Roc, ETM_Roc]])[0]:
+            return np.inf
 
         # Nominal D run at the design point (ITM_Roc, ETM_Roc), solved as the
         # cavity's own eigenmode (no fixed q). finesse_sim returns the q at
@@ -206,6 +258,7 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
                 nominal_power_list, nominal_power_list,
                 nominal_name_list, nominal_name_list,
                 (0.0, 0.0), pd_name,
+                **geometry_kwargs(params),
             )
             record(params, cost, nominal_power_list, nominal_power_list,
                    nominal_name_list, nominal_name_list, (0.0, 0.0))
@@ -245,7 +298,7 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
             find_q_kat,
             ITM_power_list, ETM_power_list,
             ITM_name_list, ETM_name_list,
-            Delta, pd_name
+            Delta, pd_name, **geometry_kwargs(params),
         )
 
         record(params, cost, ITM_power_list, ETM_power_list,
@@ -257,6 +310,38 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
     # of real graphs at the selected PSO optimum.
     if model_path is None:
         return cost_fn
+
+    if surrogate_variant == "stencil":
+        from MLP.stencil.predictor import stencil_cost
+
+        def stencil_cost_fn(params_matrix):
+            """Infer each whole five-point neighborhood in a single model pass."""
+            params_matrix = np.asarray(params_matrix, dtype=float)
+            if params_matrix.ndim != 2 or params_matrix.shape[1] != 2:
+                raise ValueError("Batched PSO objective requires shape (n_particles, 2).")
+            permitted = eligible(params_matrix) if effective_policy == "all_five" else np.ones(len(params_matrix), dtype=bool)
+            costs = np.full(len(params_matrix), np.inf)
+            if not permitted.any():
+                return costs
+            selected_params = params_matrix[permitted]
+            predictions = predictor.predict_stencil_batch(
+                selected_params, base_kat, evaluation_mode=EVALUATION_MODE,
+            )
+            for index, params, prediction in zip(np.flatnonzero(permitted), selected_params, predictions):
+                nominal_only = EVALUATION_MODE == "nominal"
+                cost = (
+                    np.inf if effective_policy == "all_five" and not all(prediction.valid_flags)
+                    else stencil_cost(prediction, pd_name, nominal_only=nominal_only)
+                )
+                itm_powers, etm_powers, itm_names, etm_names, delta = prediction.cost_arguments(
+                    nominal_only=nominal_only,
+                )
+                record(params, cost, itm_powers, etm_powers, itm_names, etm_names, delta)
+                costs[index] = cost
+            return costs
+
+        stencil_cost_fn.mode = "vectorization"
+        return stencil_cost_fn
 
     working_models = _ReusableGNNKats(base_kat)
 
@@ -293,7 +378,7 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
                 name_list = [names, names, names]
                 costs.append(
                     calc_cost(None, power_list, power_list, name_list, name_list,
-                              (0.0, 0.0), pd_name)
+                              (0.0, 0.0), pd_name, **geometry_kwargs(params_matrix[index]))
                 )
                 record(params_matrix[index], costs[-1], power_list, power_list,
                        name_list, name_list, (0.0, 0.0))
@@ -336,6 +421,7 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
                     etm_name_list,
                     delta,
                     pd_name,
+                    **geometry_kwargs(params_matrix[index]),
                 )
             )
             record(params_matrix[index], costs[-1], itm_power_list, etm_power_list,
@@ -344,5 +430,15 @@ def main_wrapper_PSO(base_kat, pd_name, model_path=None, finetune_data_path=None
 
     # scikit-opt's func_transformer passes the full swarm matrix through unchanged
     # when this marker is present; PSO.cal_y then reshapes the returned (N,) costs.
+    if effective_policy == "all_five":
+        def guarded_batched_cost_fn(params_matrix):
+            params_matrix = np.asarray(params_matrix, dtype=float)
+            permitted = eligible(params_matrix)
+            costs = np.full(len(params_matrix), np.inf)
+            if permitted.any():
+                costs[permitted] = batched_cost_fn(params_matrix[permitted])
+            return costs
+        guarded_batched_cost_fn.mode = "vectorization"
+        return guarded_batched_cost_fn
     batched_cost_fn.mode = "vectorization"
     return batched_cost_fn

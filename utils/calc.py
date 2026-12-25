@@ -12,6 +12,11 @@ from pathlib import Path
 
 import numpy as np
 
+from utils.cavity_stability import (
+    DEFAULT_CAVITY_LENGTH_M, DEFAULT_PERTURBATION_FRACTION,
+    stable_stencil_mask, validate_stability_policy,
+)
+
 
 # Select which objective consumes the nominal and perturbed evaluations.
 # Valid values: "design_power", "perturbation", "full".
@@ -153,9 +158,28 @@ def cal_D_power_cost(ITM_powers, ITM_names,pd_name):
 
 def calc_cost(
     kat, ITM_powers, ETM_powers, ITM_names, ETM_names, Delta, pd_name,
-    *, full_cost_csv=None,
+    *, full_cost_csv=None, stability_policy="legacy", nominal_rocs=None,
+    cavity_length_m=DEFAULT_CAVITY_LENGTH_M,
+    perturbation_fraction=DEFAULT_PERTURBATION_FRACTION,
 ):
-    """Calculate the selected objective, optionally recording full cost to a chosen CSV."""
+    """Calculate the objective, with an optional all-five geometric guard.
+
+    ``legacy`` preserves historical objectives.  ``all_five`` requires nominal
+    ROCs explicitly (or a nominal ``kat``) and rejects the entire stencil before
+    inspecting powers, including when supplied powers happen to be positive.
+    The PSO wrapper performs this guard *before* inference/simulation as well.
+    """
+    validate_stability_policy(stability_policy)
+    if stability_policy == "all_five":
+        if nominal_rocs is None:
+            if kat is None:
+                raise ValueError("all_five cost requires nominal_rocs or a nominal cavity model.")
+            nominal_rocs = (float(kat.ITM.Rc), float(kat.ETM.Rc))
+        if not stable_stencil_mask(
+            np.asarray(nominal_rocs, dtype=float).reshape(1, 2),
+            perturbation_fraction, cavity_length_m,
+        )[0]:
+            return np.inf
 
     # Unpack the ITM and ETM powers and names, as well as the Delta values
     ITM_ROC_delta, ETM_ROC_delta = Delta

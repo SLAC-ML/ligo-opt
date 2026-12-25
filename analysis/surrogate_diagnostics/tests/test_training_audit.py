@@ -21,6 +21,10 @@ class TrainingAuditTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
         self.model = build_power_predictor({"hidden_sizes": [8]})
+        # Audit tests exercise metadata and exclusions. Untrained random weights
+        # on unnormalized ROC inputs can otherwise overflow expm1 by chance.
+        for parameter in self.model.parameters():
+            parameter.detach().zero_()
 
     def tearDown(self):
         self.directory.cleanup()
@@ -70,7 +74,7 @@ class TrainingAuditTests(unittest.TestCase):
         self.assertEqual(run["train_ids"], [0])
         self.assertEqual(run["validation_ids"], [1])
 
-    def feedback_fixture(self, powers, invalid_q=False):
+    def feedback_fixture(self, powers, invalid_q=False, selection_metadata=None):
         path = self.root / "round1.h5"
         write_round(path, powers=powers)
         if invalid_q:
@@ -86,8 +90,33 @@ class TrainingAuditTests(unittest.TestCase):
         payload = {"training_metadata": {"current_round": 1, "best_epoch": 1,
                    "newest_round_weight": 100., "best_validation_loss": 0.1,
                    "training_row_count": 405}}
+        payload["training_metadata"].update(selection_metadata or {})
         with patch.object(audit, "load_checkpoint", return_value=(self.model, payload)):
             return audit._feedback_summary(run, 0.1, [])
+
+    def test_nominal_delta_selection_is_distinct_from_power_loss(self):
+        selection = {
+            "checkpoint_selection": "nominal_delta_loss",
+            "best_selection_score": 0.25,
+            "best_validation_scores": {"validation_power_loss": 0.1,
+                                       "validation_nominal_delta_loss": 0.25},
+            "selection_rule_minima": {
+                "all_row_power_loss": {"epoch": 5, "score": 0.08},
+                "nominal_delta_loss": {"epoch": 1, "score": 0.25}},
+        }
+        result, _, _ = self.feedback_fixture((10., 9., 9., 8., 8.),
+                                             selection_metadata=selection)
+        detail = result["details"][0]
+        self.assertEqual(detail["best_validation_loss"], 0.1)
+        for key, value in selection.items():
+            self.assertEqual(detail[key], value)
+
+    def test_legacy_selection_score_falls_back_to_power_loss(self):
+        result, _, _ = self.feedback_fixture((10., 9., 9., 8., 8.))
+        detail = result["details"][0]
+        self.assertEqual(detail["checkpoint_selection"], "all_row_power_loss")
+        self.assertEqual(detail["best_selection_score"], 0.1)
+        self.assertIsNone(detail["selection_rule_minima"])
 
     def test_valid_q_zero_nominal_excludes_unavailable_cost_only(self):
         result, rows, _ = self.feedback_fixture((0., 1., 0., 2., 0.))

@@ -116,6 +116,10 @@ def _base_summary(run):
             "hyperparams": metadata["hyperparams"],
             "best_epoch": metadata["best_epoch"],
             "best_validation_loss": metadata["best_validation_loss"],
+            "best_selection_score": metadata.get(
+                "best_selection_score", metadata["best_validation_loss"]),
+            "best_validation_scores": metadata.get("best_validation_scores"),
+            "selection_rule_minima": metadata.get("selection_rule_minima"),
             "best_power_metrics": metadata.get("best_power_metrics"),
             "first_history_row": history[0],
             "best_history_row": next(row for row in history
@@ -221,6 +225,12 @@ def _feedback_summary(run, sign_threshold, source_paths):
                   "best_epoch": metadata["best_epoch"],
                   "newest_row_weight": metadata["newest_round_weight"],
                   "best_validation_loss": metadata["best_validation_loss"],
+                  "checkpoint_selection": metadata.get(
+                      "checkpoint_selection", "all_row_power_loss"),
+                  "best_selection_score": metadata.get(
+                      "best_selection_score", metadata["best_validation_loss"]),
+                  "best_validation_scores": metadata.get("best_validation_scores"),
+                  "selection_rule_minima": metadata.get("selection_rule_minima"),
                   "training_row_count": metadata["training_row_count"]}
         for stage, model in (("pre", prior), ("post", after)):
             records, metrics, costs = predictions(model, [group], f"round{number}_{stage}", sign_threshold)

@@ -1,0 +1,47 @@
+{
+  "fresh_seeded_weights_verified": true,
+  "train_shape": [
+    80,
+    4
+  ],
+  "validation_shape": [
+    15,
+    4
+  ],
+  "feature_config_sha256": "0ed9f01455a9d0e7b634c9ee9cebf2a0d5ee2e8997d679ae087dbbd508665f5e",
+  "input_mean": [
+    -2767.828127967119,
+    2990.5579463042245,
+    -3.2584444273311677,
+    -3.164385077925489
+  ],
+  "input_scale": [
+    769.1964595942336,
+    730.2912306152233,
+    0.5165984541161065,
+    0.5243293030812572
+  ],
+  "delta_scale_w": 0.892519708813148,
+  "initial_cache_created_and_verified": true,
+  "feature_mode": "rocs_log_beam_radii_v1",
+  "training_designs": 80,
+  "validation_designs": 15,
+  "examined_evaluation_designs": 5,
+  "source_sha256": {
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/base_500.h5": "66af0fc0f0122d9119e69436ab6f732308eb45ea530150564eae603758dd721d",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/initial_extra_train_85.h5": "8e661bdf5f6bfa6abc3f855e07ca45abcd95b25833a14393db867ad0cfd41b18",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/experiments/run4/manifest.json": "9389014af5a3d0b008bac9f2f9362c93ede0ff5521ea41a4165a52bb45fa45b4",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/evaluation_25.h5": "84a45e7c8fd59119fb57cbe7ea17fbfb7081503b6165b6d271b7e04cd78fdb85",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/initial_samples.csv": "675972b6b00ecbc2a8e6b9aa27e72cc9ff5a2467465a76b6e8f4f29515e63a8f",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/initial_extra_train_85_samples.csv": "1d440788dc5271984a2251931ebe439870994fc0e0a739dff7596d1c0ce01841",
+    "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run4/evaluation_25_samples.csv": "cb41b8b75158d55601dc1d842206ce5ee361da970688ef9ed479aa789eb6667f"
+  },
+  "source_hashes_unchanged": true,
+  "optimizer_updates_per_base_epoch": 13,
+  "planned_total_optimizer_updates": 25940,
+  "new_initial_power_simulations": 0,
+  "full_run_started": false,
+  "production_run_directories_created": false,
+  "prepared_data_directory": "/home/xuesi.ma/ligo-opt/MLP/stencil/data/run5",
+  "prepared_model_directory": "/home/xuesi.ma/ligo-opt/MLP/stencil/models/run5"
+}

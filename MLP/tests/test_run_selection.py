@@ -7,6 +7,8 @@ Only expensive simulation, training, and searching are mocked.
 """
 
 import ast
+from contextlib import nullcontext
+import csv
 import hashlib
 from pathlib import Path
 import tempfile
@@ -28,13 +30,15 @@ from MLP.tests.test_workflow import DETECTOR, SMALL_MODEL, write_graphs
 RUN_SOURCE = Path(__file__).resolve().parents[2] / "run.py"
 
 
-def load_driver(root, surrogate):
+def load_driver(root, surrogate, *, reuse_source=None, variant="pointwise", run_number=7):
     """Evaluate the actual driver with the requested switch and temporary paths."""
     tree = ast.parse(RUN_SOURCE.read_text(), filename=str(RUN_SOURCE))
     values = {
-        "SURROGATE_TYPE": surrogate, "RUN_NUMBER": 7, "TOTAL_ROUNDS": 2,
+        "SURROGATE_TYPE": surrogate, "MLP_VARIANT": variant,
+        "RUN_NUMBER": run_number, "TOTAL_ROUNDS": 2,
         "INITIAL_DESIGN_POINTS": 3, "INITIAL_DATA_SEED": 321,
         "DETECTOR": "p_ETM_p1_i",
+        "INITIAL_DATA_REUSE_SOURCE": reuse_source,
     }
     for statement in tree.body:
         if isinstance(statement, ast.Assign):
@@ -47,7 +51,110 @@ def load_driver(root, surrogate):
     return module
 
 
+def write_initial_source(root):
+    """Make a complete trusted source without calling any simulator."""
+    source = root / 'MLP/data/run4/base_15.h5'
+    source.parent.mkdir(parents=True)
+    write_graphs(source, 15, group_size=5)
+    manifest = source.with_name('initial_samples.csv')
+    sample_types = ('design', 'ITM_plus', 'ITM_minus', 'ETM_plus', 'ETM_minus')
+    with manifest.open('w', newline='') as stream:
+        writer = csv.writer(stream)
+        writer.writerow(['design_id', 'sample_type', 'h5_key', 'itm_roc_m', 'etm_roc_m'])
+        for index in range(15):
+            writer.writerow([index // 5, sample_types[index % 5], f'sim_{index}', -1934, 2245])
+    return source, manifest
+
+
 class RunSelectionTests(unittest.TestCase):
+    def test_run4_stencil_defaults_keep_lambda_ten_for_replenishment_comparison(self):
+        tree = ast.parse(RUN_SOURCE.read_text(), filename=str(RUN_SOURCE))
+        constants = {
+            target.id: statement.value
+            for statement in tree.body if isinstance(statement, ast.Assign)
+            for target in statement.targets if isinstance(target, ast.Name)
+        }
+        self.assertEqual(ast.literal_eval(constants['RUN_NUMBER']), 8)
+        self.assertEqual(ast.literal_eval(constants['MLP_VARIANT']), 'stencil')
+        with tempfile.TemporaryDirectory() as directory:
+            driver = load_driver(Path(directory), 'MLP')
+        self.assertEqual(driver.TOTAL_ROUNDS, 2)  # Fixture replaces the production 40.
+        self.assertEqual(ast.literal_eval(constants['TOTAL_ROUNDS']), 40)
+        for params in (driver.MLP_BASE_TRAINING_PARAMS, driver.MLP_FINETUNE_PARAMS):
+            self.assertEqual(params['checkpoint_selection'], 'nominal_delta_loss')
+            self.assertEqual(params['loss']['supervision'], 'nominal_delta')
+            self.assertEqual(params['loss']['delta_weight'], 10.0)
+            self.assertEqual(params['loss']['delta_scale_floor_w'], 1.0)
+        self.assertNotIn('checkpoint_selection', driver.GNN_BASE_TRAINING_PARAMS)
+        self.assertNotIn('checkpoint_selection', driver.GNN_FINETUNE_PARAMS)
+
+    def test_reuse_copies_initial_data_and_records_hashes_without_simulation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, manifest = write_initial_source(root)
+            source_bytes, manifest_bytes = source.read_bytes(), manifest.read_bytes()
+            driver = load_driver(root, 'MLP', reuse_source='MLP/data/run4/base_15.h5')
+            with (
+                patch.object(driver, 'generate_initial_data') as generate,
+                patch.object(driver, 'write_run_metadata') as metadata,
+                patch('MLP.training.train_base_power_predictor') as train,
+            ):
+                driver._prepare_new_run()
+            generate.assert_not_called()
+            train.assert_called_once()
+            copied_manifest = driver.BASE_DATA_PATH.with_name('initial_samples.csv')
+            self.assertEqual(driver.BASE_DATA_PATH.read_bytes(), source_bytes)
+            self.assertEqual(copied_manifest.read_bytes(), manifest_bytes)
+            self.assertNotEqual(driver.BASE_DATA_PATH.stat().st_ino, source.stat().st_ino)
+            self.assertNotEqual(copied_manifest.stat().st_ino, manifest.stat().st_ino)
+            self.assertEqual(source.read_bytes(), source_bytes)
+            self.assertEqual(manifest.read_bytes(), manifest_bytes)
+            provenance = metadata.call_args.kwargs
+            self.assertEqual(provenance['paths']['initial_data_source'], source)
+            self.assertEqual(provenance['paths']['initial_samples_source'], manifest)
+            sampling = provenance['settings']['sampling']
+            self.assertEqual(sampling['initial_data_mode'], 'copied')
+            self.assertEqual(sampling['seed'], 321)
+            self.assertEqual(sampling['initial_data_reuse'], {
+                'base_data_sha256': hashlib.sha256(source_bytes).hexdigest(),
+                'initial_samples_sha256': hashlib.sha256(manifest_bytes).hexdigest(),
+            })
+            # A second launch cannot reuse or overwrite this experiment's copies.
+            with patch('MLP.training.train_base_power_predictor') as retrain:
+                with self.assertRaisesRegex(FileExistsError, 'existing experiment'):
+                    driver._prepare_new_run()
+                retrain.assert_not_called()
+            self.assertEqual(driver.BASE_DATA_PATH.read_bytes(), source_bytes)
+
+    def test_invalid_reuse_source_fails_before_output_writes_or_training(self):
+        for defect in ('missing_data', 'missing_manifest', 'wrong_count', 'wrong_group', 'bad_order'):
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source, manifest = write_initial_source(root)
+                if defect == 'missing_data':
+                    source.unlink()
+                elif defect == 'missing_manifest':
+                    manifest.unlink()
+                elif defect == 'wrong_count':
+                    write_graphs(source, 10, group_size=5)
+                elif defect == 'wrong_group':
+                    write_graphs(source, 15, group_size=2)
+                else:
+                    manifest.write_text(manifest.read_text().replace('0,ITM_plus,sim_1,', '0,ETM_plus,sim_1,'))
+                driver = load_driver(root, 'MLP', reuse_source=str(source))
+                with (
+                    patch.object(driver, 'generate_initial_data') as generate,
+                    patch.object(driver, 'write_run_metadata') as metadata,
+                    patch('MLP.training.train_base_power_predictor') as train,
+                    self.assertRaises((FileNotFoundError, ValueError)),
+                ):
+                    driver._prepare_new_run()
+                generate.assert_not_called()
+                metadata.assert_not_called()
+                train.assert_not_called()
+                self.assertFalse(driver.DATA_DIR.exists())
+                self.assertFalse(driver.MODEL_DIR.exists())
+
     def test_switch_selects_model_paths_settings_and_base_trainer(self):
         for surrogate in ("GNN", "MLP"):
             with self.subTest(surrogate=surrogate), tempfile.TemporaryDirectory() as directory:
@@ -109,6 +216,10 @@ class RunSelectionTests(unittest.TestCase):
                 self.assertEqual(settings["training"]["finetune"], selected_finetune)
                 self.assertEqual(settings["objective"]["detector"], "p_ETM_p1_i")
                 self.assertEqual(settings["sampling"]["seed"], 321)
+                self.assertEqual(settings["pso"]["seed"], driver.PSO_SEED)
+                self.assertEqual(settings["pso"]["round_seeds"], driver._pso_round_seeds())
+                self.assertEqual(settings["pso"]["round_seed_rule"], "seed + round (1-based)")
+                self.assertEqual(settings["pso"]["rng"], "numpy.random.RandomState (MT19937)")
                 self.assertEqual(settings["sampling"]["design_group_size"], 5)
                 self.assertEqual(settings["sampling"]["initial_graph_count"], 15)
                 self.assertEqual(settings["sampling"]["sample_types"],
@@ -141,7 +252,7 @@ class RunSelectionTests(unittest.TestCase):
                 patch.object(driver, "_full_gnn_loop", side_effect=fake_search) as search,
                 patch.object(driver, "run_finetune") as finetune_gnn,
                 patch("MLP.finetune.run_finetune", side_effect=fake_finetune) as finetune_mlp,
-                patch.object(driver, "tqdm", side_effect=lambda values: values),
+                patch.object(driver, "tqdm", side_effect=lambda values, **kwargs: nullcontext(values)),
             ):
                 result = driver.main()
             prepare.assert_called_once_with()
@@ -194,7 +305,7 @@ class RunSelectionTests(unittest.TestCase):
                 patch.object(driver, "main_wrapper_PSO", side_effect=[finesse_cost, surrogate_cost]) as wrappers,
                 patch.object(driver, "SteppablePSO", return_value=pso) as swarm,
                 patch.object(driver, "PowerEvaluationRecorder", side_effect=[finesse_recorder, surrogate_recorder]),
-                patch.object(driver, "tqdm", return_value=[]),
+                patch.object(driver, "tqdm", side_effect=lambda values, **kwargs: nullcontext([])),
             ):
                 output = driver._full_gnn_loop(
                     1, driver.DETECTOR, -4000., -1000., 1700., 4300.,

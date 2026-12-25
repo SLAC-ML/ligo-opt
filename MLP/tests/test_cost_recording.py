@@ -3,6 +3,7 @@ import csv
 import hashlib
 import io
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import types
@@ -50,7 +51,7 @@ class MlpCostRecordingTests(unittest.TestCase):
         with path.open(newline='') as stream:
             return list(csv.DictReader(stream))
 
-    def _run_map(self, output, *, overwrite=False):
+    def _run_map(self, output=None, *, overwrite=False):
         predictor_module = types.ModuleType('MLP.predictor')
         predictor_module.MLPPowerPredictor = Mock(
             return_value=types.SimpleNamespace(detector=mlp_map.DEFAULT_PD_NAME)
@@ -59,14 +60,19 @@ class MlpCostRecordingTests(unittest.TestCase):
         def evaluate(itm_roc, etm_roc, pd_name, predictor, *, full_cost_csv=None):
             return self._cost(pd_name=pd_name, full_cost_csv=full_cost_csv)
 
-        argv = ['--model-path', str(self.model), '--output', str(output)]
+        argv = ['--model-path', str(self.model)]
+        if output is not None:
+            argv.extend(['--output', str(output)])
         if overwrite:
             argv.append('--overwrite')
         with patch.dict(sys.modules, {'MLP.predictor': predictor_module}), \
                 patch.object(mlp_map, 'full_mlp_cost', side_effect=evaluate) as objective, \
                 patch.object(mlp_map, 'tqdm'), patch('sys.stdout', new=io.StringIO()):
             result = mlp_map.main(argv)
-        self.assertEqual(result, output.resolve())
+        expected_output = output or mlp_map.default_output_path(
+            self.model, mlp_map.DEFAULT_PD_NAME
+        )
+        self.assertEqual(result, expected_output.resolve())
         return objective
 
     def test_override_records_weighted_components_only_in_dedicated_csv(self):
@@ -130,6 +136,96 @@ class MlpCostRecordingTests(unittest.TestCase):
             self.assertEqual(call.kwargs['full_cost_csv'], sidecar.resolve())
         self.assertEqual(len(self._rows(sidecar)), 4)
         self.assertFalse(self.shared_csv.exists())
+
+    def test_default_output_scopes_checkpoint_detector_and_cost_mode(self):
+        final = 'power_predictor_ligoParams_finetuned_round40.pt'
+        base = 'power_predictor_ligoParams.pt'
+        cases = [
+            ('run6', final, 'p_arm', 'full'),
+            ('run3', final, 'p_arm', 'full'),
+            ('run6', base, 'p_arm', 'full'),
+            ('run6', final, 'p_other', 'full'),
+            ('run6', final, 'p_arm', 'perturbation'),
+        ]
+        paths = []
+        for run_name, checkpoint, detector, mode in cases:
+            with self.subTest(run=run_name, checkpoint=checkpoint, detector=detector, mode=mode):
+                output = mlp_map.default_output_path(
+                    self.root / run_name / checkpoint, detector, mode
+                )
+                self.assertEqual(output.parent, mlp_map.OUTPUT_DIRECTORY)
+                self.assertEqual(output.name, (
+                    f'{mode}_cost_map_mlp_{run_name}_{Path(checkpoint).stem}_'
+                    f'{detector}_2x2.npz'
+                ))
+                paths.append(output)
+        self.assertEqual(len(set(paths)), len(cases))
+
+    def test_omitted_output_uses_fresh_run6_map_and_preserves_generic_cache(self):
+        self.model = self.root / 'run6/power_predictor_ligoParams_finetuned_round40.pt'
+        self.model.parent.mkdir()
+        self.model.write_bytes(b'run6 checkpoint')
+        output_directory = self.root / 'maps'
+        output_directory.mkdir()
+        generic = output_directory / 'full_cost_map_mlp_2x2.npz'
+        generic_sidecar = generic.with_name(f'{generic.stem}_records.csv')
+        mlp_map._save_checkpoint(
+            generic, np.full((2, 2), 99.0), np.ones((2, 2), dtype=bool),
+            pd_name=mlp_map.DEFAULT_PD_NAME,
+            model_metadata={
+                'mlp_checkpoint_path': '/previous/run1/model.pt',
+                'mlp_checkpoint_sha256': 'previous run1 model hash',
+            },
+        )
+        generic_sidecar.write_bytes(b'previous run1 cost records')
+        generic_before = generic.read_bytes()
+        with patch.object(mlp_map, 'OUTPUT_DIRECTORY', output_directory):
+            expected = mlp_map.default_output_path(self.model, mlp_map.DEFAULT_PD_NAME)
+            objective = self._run_map()
+            self.assertEqual(objective.call_count, 4)
+            self.assertEqual(self._run_map().call_count, 0)
+        self.assertNotEqual(expected, generic)
+        self.assertTrue(expected.is_file())
+        sidecar = expected.with_name(f'{expected.stem}_records.csv')
+        self.assertEqual(len(self._rows(sidecar)), 4)
+        for call in objective.call_args_list:
+            self.assertEqual(call.kwargs['full_cost_csv'], sidecar.resolve())
+        with np.load(expected) as saved:
+            self.assertEqual(str(saved['mlp_checkpoint_sha256']),
+                             hashlib.sha256(self.model.read_bytes()).hexdigest())
+            self.assertTrue(saved['completed_grid'].all())
+        self.assertEqual(generic.read_bytes(), generic_before)
+        self.assertEqual(generic_sidecar.read_bytes(), b'previous run1 cost records')
+        self.assertFalse(self.shared_csv.exists())
+
+    def test_explicit_output_still_rejects_other_model_without_changing_cache(self):
+        output = self.root / 'other_model_map.npz'
+        sidecar = output.with_name(f'{output.stem}_records.csv')
+        mlp_map._save_checkpoint(
+            output, np.full((2, 2), 99.0), np.ones((2, 2), dtype=bool),
+            pd_name=mlp_map.DEFAULT_PD_NAME,
+            model_metadata={
+                'mlp_checkpoint_path': '/previous/model.pt',
+                'mlp_checkpoint_sha256': 'different checkpoint hash',
+            },
+        )
+        sidecar.write_bytes(b'existing cost records')
+        saved_before = output.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'different MLP model'):
+            self._run_map(output)
+        self.assertEqual(output.read_bytes(), saved_before)
+        self.assertEqual(sidecar.read_bytes(), b'existing cost records')
+        self.assertFalse(self.shared_csv.exists())
+
+    def test_direct_script_help_works_outside_repository(self):
+        result = subprocess.run(
+            [sys.executable, str(Path(mlp_map.__file__).resolve()), '--help'],
+            cwd=self.root, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--model-path', result.stdout)
+        self.assertIn('--output', result.stdout)
+        self.assertEqual(list(self.root.glob('*.npz')), [])
 
     def test_resume_preserves_rows_and_evaluates_only_incomplete_points(self):
         output = self.root / 'map.npz'

@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "experiment": "stencil_run7_mc_dropout",
+  "validated_at_utc": "2026-11-16T03:06:19.849216+00:00",
+  "status": "ready_to_launch_experiment_not_started",
+  "python_executable": "/home/xuesi.ma/.conda/envs/ligoopt/bin/python",
+  "model": {
+    "inputs": 2,
+    "hidden_sizes": [
+      64,
+      64
+    ],
+    "dropout_p": 0.1,
+    "trainable_parameters": 4677
+  },
+  "uncertainty": {
+    "online_samples": 64,
+    "diagnostic_samples": 256,
+    "pso_prediction_mode": "deterministic_dropout_off",
+    "interval_interpretation": "central_95_percent_mc_dropout_interval_uncalibrated"
+  },
+  "checks": [
+    {
+      "command": "/home/xuesi.ma/.conda/envs/ligoopt/bin/python -B -m unittest discover -s MLP/stencil/tests -q",
+      "tests_run": 133,
+      "status": "passed",
+      "scope": "full_stencil_regression_suite"
+    },
+    {
+      "command": "/home/xuesi.ma/.conda/envs/ligoopt/bin/python -B -m unittest MLP.stencil.tests.test_dropout MLP.stencil.tests.test_dropout_run MLP.stencil.tests.test_dropout_diagnostics MLP.tests.test_run_selection MLP.tests.test_pso_seeding MLP.tests.test_cost_recording -q",
+      "tests_run": 43,
+      "status": "passed",
+      "scope": "final_targeted_checks_after_report_and_statistics_updates",
+      "log_sha256": "eece136c8c2f779d2ec12fcbb33a74e29422f039f461e6dbefe8747392f00456"
+    },
+    {
+      "command": "/home/xuesi.ma/.conda/envs/ligoopt/bin/python -B -m MLP.stencil.preflight_dropout_run --output MLP/stencil/experiments/run7/preflight.json",
+      "status": "passed",
+      "scope": "real_data_startup_without_experiment_fit_or_pso",
+      "artifact": "preflight.json",
+      "sha256": "52b943ec2d5d56f8b51bbc80583c5cf8b7248d59fe28f285945f5a73247b9e6d"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed"
+    }
+  ],
+  "verified_behaviors": [
+    "historical_checkpoint_predictions_exact_and_state_dict_compatible",
+    "dropout_active_during_training_and_finetuning_and_off_during_validation_and_pso",
+    "reproducible_mc_samples_and_nonzero_spread",
+    "cpu_and_cuda_rng_isolation_module_mode_restoration_and_unchanged_next_training_update",
+    "joint_physical_samples_and_nonlinear_per_draw_cost",
+    "invalid_cost_draws_retained_and_unconditional_summaries_unavailable",
+    "online_artifacts_recorded_before_finesse_and_feedback_update",
+    "temporary_end_to_end_256_draw_diagnostics_and_embedded_html_report",
+    "production_overwrite_refusal"
+  ],
+  "historical_artifacts_verified_unchanged": 883,
+  "historical_manifest_sha256": "ed36f64cdb866005795329e3408162d52db51e24b240ec7ca20851c027ffa7b6",
+  "production_data_directory_exists": false,
+  "production_model_directory_exists": false,
+  "experiment_training_started": false,
+  "experiment_pso_started": false,
+  "new_experiment_finesse_power_solves": 0,
+  "manifest_sha256": "a587732877d6932468d064403f5442cf0dbb915e9e6e41ae6d5bad7fa63acb3a",
+  "prepared_file_sha256": {
+    "run.py": "bf21e09f58647577635ddff63811da3796dfad52ec5f29b6a00961938441f37b",
+    "MLP/stencil/model.py": "7435b0d11dea55eb24654cbd991f8c447cee79a1532fac1c406b27ad6b28e89c",
+    "MLP/stencil/training.py": "eaf5644ff685a7a9eb368573e081dde1d8d4197e2d62fcc7fd95b7412f284708",
+    "MLP/stencil/predictor.py": "aa5cd9a808f718f7b6ee9f908e20895ce56b13a9b38f2c88acd6995d59edc8c1",
+    "MLP/stencil/uncertainty.py": "0b0ea432883b30d860b20b72e6a89464f5936cc8d1389490ec9676f6ebc2c948",
+    "MLP/stencil/dropout_run.py": "9c7dea13c8f63f21bd4b3eca1c9e177e850f1ec25b3b8dea6482d1bd4b1cd603",
+    "MLP/stencil/dropout_diagnostics.py": "cbf90d1144806cd517bb727314ef5803fa29666deb7ddedba03c308e669e4127",
+    "MLP/stencil/width_run.py": "26aadaa48cd49f887c80f2e9a35e0fe37d57498b288d845076fb5cf65d47f263",
+    "MLP/stencil/preflight_width_run.py": "be13d04bddeb2e7d90bd46770b123e310416383d06158703ce55670733a1d0b0",
+    "MLP/stencil/preflight_dropout_run.py": "a53273f0cab2eb78b92bb6e9b3c09e07e4718c3f5cafc363ea71099cbf9487a3",
+    "analysis/surrogate_diagnostics/render_findings.py": "058c3bed20f951ec8e0d9770773595d4162161dcf086c076fa9cdd7b3bb65553",
+    "MLP/stencil/tests/test_dropout.py": "2d0524f77236d20bbc626e79dc4e8735500fc1e2a49c23e53beb9506000e4bdd",
+    "MLP/stencil/tests/test_dropout_run.py": "69655f140ae6d46a7dbb3f9accaca743dfa8526bb5a36bc6662ebdc89d0d9edb",
+    "MLP/stencil/tests/test_dropout_diagnostics.py": "c770ab177a803fd5358e66de327d4d8aa2770b638f18fc9ffa0cdbd3d589669c",
+    "MLP/stencil/tests/test_stable_training.py": "0346ce6ebf08eeef9ac903c7ad918d31890efe7d5afeebe978acac75e542334d",
+    "MLP/stencil/tests/test_predictor.py": "86c7b821b50769d72ec3c00cec856a396e3b2ee1c764cb879af28b11b8d9007a",
+    "MLP/stencil/tests/test_width_run.py": "5b2bebb7821393b88c5cda8ad31b0bfd51a44b54b157418bfe93e268a807d6d6",
+    "MLP/stencil/tests/test_run.py": "4415390c6cb4016c0b85a1a545813de0a485f6d88b668f8054c8b04c4c72ba8d",
+    "MLP/tests/test_run_selection.py": "b062ba94d9549b9cc85c083dcab1250d7cb2586ef33dce7713b44a7f4c3dd2e9",
+    "MLP/stencil/experiments/run7/README.md": "ed4817f83a1e0c06ce601ffd25ab74e7c2451547c16bfb72e985ae8c86d4ef55"
+  }
+}

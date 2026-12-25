@@ -29,11 +29,15 @@ The GNN consumes graph features describing mirror properties, beam parameters, a
 ## Choose GNN or MLP
 
 Set `SURROGATE_TYPE = "MLP"` in [run.py](run.py) to select the MLP for base training,
-PSO inference, and every fine-tuning round. `"GNN"` remains the default. MLP runs
-write to `MLP/data/runN/` and `MLP/models/runN/`; GNN runs keep their existing paths.
+PSO inference, and every fine-tuning round. `"GNN"` selects the graph network.
+`MLP_VARIANT = "stencil"` selects the prepared two-input/five-output stencil
+model, with code and outputs isolated in `MLP/stencil/`. See the
+[stencil tutorial](MLP/stencil/README.md). `MLP_VARIANT = "pointwise"` selects
+the original scalar MLP, whose runs write to `MLP/data/runN/` and `MLP/models/runN/`;
+GNN runs keep their existing paths.
 Choose an unused `RUN_NUMBER` within the selected model's directories.
 
-The MLP uses four inputs (both mirror curvatures and the real/imaginary input q),
+The pointwise MLP uses four inputs (both mirror curvatures and the real/imaginary input q),
 two 64-neuron hidden layers, and one output for `DETECTOR`. It reuses saved Finesse
 graphs as tabular training examples and still uses beam tracing for q during PSO.
 Its learning rates and batch sizes are configured separately through
@@ -66,23 +70,32 @@ Edit [run.py](run.py) before launching. Its experiment settings are grouped as P
 
 | Setting | Location | Current value or behavior |
 | --- | --- | --- |
-| Surrogate | `run.py`: `SURROGATE_TYPE` | `"GNN"` or `"MLP"`; default `"GNN"` |
-| Experiment ID | `run.py`: `RUN_NUMBER` | `12`; choose a new, unused positive integer |
+| Surrogate | `run.py`: `SURROGATE_TYPE`, `MLP_VARIANT` | `"MLP"`, `"stencil"` for the prepared run8; pointwise MLP and GNN also supported |
+| Experiment ID | `run.py`: `RUN_NUMBER` | `8` within the stencil directories; choose an unused positive integer for later experiments |
 | Initial sampling seed | `run.py`: `INITIAL_DATA_SEED` | 9302 |
-| Initial design count | `run.py`: `INITIAL_DESIGN_POINTS` | 100 designs, producing 500 graphs (400 training, 100 validation) |
-| ITM ROC bounds | `run.py`: `ITM_ROC_BOUNDS` | −4134 to −1434 m |
-| ETM ROC bounds | `run.py`: `ETM_ROC_BOUNDS` | 1745 to 4245 m |
+| Initial design count | `run.py`: `INITIAL_DESIGN_POINTS` | Reuse run4 labels: 80 train / 15 validation / five examined evaluation stable designs; no new initial powers |
+| Initial data source | `run.py`: `INITIAL_DATA_REUSE_SOURCE` | Copy `MLP/stencil/data/run4/base_500.h5` and its `initial_samples.csv` at startup; supplemental labels stay separate |
+| ITM ROC bounds | `run.py`: `ITM_ROC_BOUNDS` | Global caps −4134 to −1434 m; run8 searches ±270 m around the best Finesse-confirmed ITM ROC |
+| ETM ROC bounds | `run.py`: `ETM_ROC_BOUNDS` | Global caps 1745 to 4245 m; run8 searches ±250 m around the best Finesse-confirmed ETM ROC |
 | Feedback rounds | `run.py`: `TOTAL_ROUNDS` | 40 |
 | PSO settings | `run.py`: `PSO_SETTINGS` | 20 particles, 100 iterations per round |
+| PSO random seed | `run.py`: `PSO_SEED` | 1729; round N uses `PSO_SEED + N` (rounds 1–40 use 1730–1769) |
 | Selected detector | `run.py`: `DETECTOR` | `p_ITM_p2_i` |
 | GNN base training | `run.py`: `GNN_BASE_TRAINING_PARAMS` | 200 epochs, learning rate `1e-5` |
 | GNN fine-tuning | `run.py`: `GNN_FINETUNE_PARAMS` | 20 epochs per round, learning rate `5e-7` |
-| MLP base training | `run.py`: `MLP_BASE_TRAINING_PARAMS` | 1,000 epochs, learning rate `1e-3` |
-| MLP fine-tuning | `run.py`: `MLP_FINETUNE_PARAMS` | 20 epochs per round, learning rate `1e-4` |
-| Newest-data loss weight | `run.py`: `FINETUNE_WEIGHT` | `None` selects automatic weighting |
-| MLP architecture | `MLP/model.py`: `DEFAULT_MODEL_CONFIG` | 4 → 64 → 64 → 1, with saved input standardization |
+| MLP base training | `run.py`: `STENCIL_BASE_TRAINING_PARAMS` / `MLP_BASE_TRAINING_PARAMS` | Run8 copies run7's base checkpoint with zero new base optimizer updates; ordinary MLP base training uses 1,000 epochs, learning rate `1e-3` |
+| MLP fine-tuning | `run.py`: `STENCIL_FINETUNE_PARAMS` / `MLP_FINETUNE_PARAMS` | 20 epochs per round, learning rate `1e-4` |
+| MLP checkpoint selection | `run.py`: both MLP training dictionaries, `checkpoint_selection` | `"nominal_delta_loss"`: lowest validation nominal-power plus signed-difference loss |
+| MLP difference-loss weight | `run.py`: `MLP_LOSS_CONFIG['delta_weight']` | `10.0` in both training and the combined validation selection score |
+| Stencil response-scale multiplier | `run.py`: `STENCIL_BASE_TRAINING_PARAMS`, `STENCIL_FINETUNE_PARAMS` | Top-level `delta_scale_multiplier=0.1`; effective scale ≈0.89252 W from the ≈8.9252 W training reference |
+| Stencil stability policy | `run.py`: both stencil training dictionaries | `stability_policy='all_five'`, length 3994.47 m; require strict `0<G<1` for nominal and all four partners |
+| Stencil preprocessing reference | `run.py`: both stencil training dictionaries | Run8 copies run7 base weights and frozen run2 normalization/scales; no run7 feedback is reused |
+| Newest-data loss weight | `run.py`: `FINETUNE_WEIGHT` | Explicit 100 for stencil run8; `None` selects automatic weighting for other prepared variants |
+| Stencil architecture | `run.py`: `_active_training_settings()` | Run8 selects float64 2 → 64 → 64 → 5 with ROC inputs and 10% hidden dropout; standalone default has zero dropout |
+| Pointwise MLP architecture | `MLP/model.py`: `DEFAULT_MODEL_CONFIG` | 4 → 64 → 64 → 1, with saved input standardization |
 | GNN architecture | `GNN/power_predictor.py`: `DEFAULT_MODEL_CONFIG` | Shared by base training, fine-tuning, and inference |
 | Objective | `utils/calc.py`: `COST_MODE` | `"full"`, with both weights set to `0.5` |
+| Run8 PSO acquisition | `MLP/stencil/acquisition.py` | NN physical cost minus κ × 64-draw MC cost SD; κ cycles `0,0,0,0.25`; physical cost unchanged |
 | Evaluation mode | `PSOoptimizer.py`: `EVALUATION_MODE` | `"perturbed"` |
 | Initial and optimization perturbation | `perturbation.py`: `roc_perturbation_percent` | `0.0033`, or 0.33% of each ROC magnitude |
 
@@ -90,13 +103,49 @@ Data and model paths in `run.py` are anchored to the repository, so launching it
 
 Initial data and cost evaluation both use `perturbation.calc_perturbed_params`. Sampling bounds apply to nominal designs; their four perturbations may extend slightly beyond those bounds, matching the cost evaluation.
 
-Launch the complete experiment after choosing the settings:
+The prepared stencil run8 uses two ROC inputs, two 64-neuron SiLU layers,
+and 10% hidden dropout. It starts from an exact copy of run7's base checkpoint,
+performs zero new base optimizer updates, and reuses run4's exact 80 training,
+15 validation and five examined evaluation designs. PSO minimizes the unchanged
+NN-predicted physical cost minus κ times MC cost standard deviation, using 64
+fixed dropout masks shared across candidates throughout each search. Three
+improvement rounds with κ=0 are followed by one exploration round with κ=0.25.
+
+The search rectangle has fixed half widths of 270 m ITM and 250 m ETM around
+the best Finesse-confirmed training/feedback design, clipped to global bounds.
+Only a better Finesse reference cost moves that center. Each selected design's
+Finesse nominal power and four power changes supply the NN training targets,
+including candidates that do not improve the best cost. Forty rounds retain
+20 fine-tuning epochs, newest-feedback weight 100, and 12,940 fine-tuning
+optimizer updates. No run7 feedback, evaluation labels or cached reference costs
+enter the incumbent or acquisition. See the
+[run8 contract](MLP/stencil/experiments/run8/README.md),
+[manifest](MLP/stencil/experiments/run8/manifest.json), and
+[preflight record](MLP/stencil/experiments/run8/preflight.json). The completed-run
+report will be `analysis/surrogate_diagnostics/STENCIL_RUN8_FINDINGS.html`.
+
+Completed run7 retained deterministic PSO while reporting 64-draw online and
+256-draw post-run uncertainty. Its development diagnostics and completed
+[HTML report](analysis/surrogate_diagnostics/STENCIL_RUN7_FINDINGS.html) remain
+available; the raw dropout spread is not a calibrated confidence guarantee.
+
+Each round resets NumPy's MT19937 stream to `PSO_SEED + round` immediately before
+constructing its swarm. Seed 1729 gives round seeds 1730-1769, matching runs7/8;
+different model costs can still produce different trajectories. Startup records
+the seed schedule and the stencil contract. The full run starts when you launch:
 
 ```bash
 /home/xuesi.ma/.conda/envs/ligoopt/bin/python run.py
 ```
 
 Startup rejects a run if its data or model directory contains artifacts. The script starts a fresh experiment; it does not resume an interrupted optimization. Initial training and per-round files are written along the way, while `final_result.pkl` is written only after all rounds finish.
+
+For the prepared run, startup validates the source dataset, sample index,
+reference checkpoint, preprocessing, and eligible split before creating the run
+directories, copies both data files, and records source/reference hashes and
+eligibility masks in metadata. The full run begins only when you execute the launch
+command. To generate initial data for another run, choose an unused run number
+and set `INITIAL_DATA_REUSE_SOURCE = None`.
 
 Round 1 searches with the base checkpoint. Round N searches with the checkpoint produced by fine-tuning round N−1. Every graph from the newest Finesse round participates in fine-tuning; historical graphs supply replay and validation data. The default newest-data loss weight is `max(1, initial_graph_count / newest_round_graph_count)`.
 
@@ -110,7 +159,12 @@ Configure the objective in [utils/calc.py](utils/calc.py):
 
 Invalid nominal power receives infinite cost. Perturbation cost also rejects nonfinite or negative selected powers and invalid step magnitudes.
 
-In [PSOoptimizer.py](PSOoptimizer.py), `EVALUATION_MODE="perturbed"` supplies all five evaluations. `"nominal"` supplies only the design point and requires `COST_MODE="design_power"`. In perturbed mode, either surrogate evaluates a swarm in two batches: nominal geometries followed by their fixed-q perturbations. Finesse feedback writes five graphs per selected design; nominal mode writes one.
+In [PSOoptimizer.py](PSOoptimizer.py), `EVALUATION_MODE="perturbed"` supplies all five evaluations. `"nominal"` supplies only the design point and requires `COST_MODE="design_power"`. In perturbed mode, pointwise MLP and GNN evaluate a swarm in two batches: nominal geometries followed by their fixed-q perturbations. Finesse feedback writes five graphs per selected design; nominal mode writes one.
+
+The stencil variant predicts all five powers in one joint network batch, while
+retaining the five-geometry stability/beam checks and the same cost calculation.
+Its full run stores data under `MLP/stencil/data/runN/` and checkpoints under
+`MLP/stencil/models/runN/`.
 
 `RECORD_FULL_COST=True` in `utils/calc.py` currently appends full-cost evaluations to `analysis/results/full_cost_records.csv`. This log combines calls across runs and scripts. Set it to `False` to disable that diagnostic output.
 
@@ -165,7 +219,12 @@ Every new run writes `README.md` alongside `metadata.json` in `<SURROGATE_TYPE>/
 
 `metadata.json` is written once after the fresh-run check, before data generation. It records the UTC start time, run number, planned rounds, sampling bounds/count/seed, both ROC perturbation fractions (0.0033 means 0.33%), PSO settings, training parameters, fine-tuning weight setting, selected model architecture, detector and objective settings, Git commit and dirty flag, Python/package versions, and repository-relative artifact paths. A `null` fine-tuning weight with mode `automatic` means the weight will be calculated from actual graph counts during each round.
 
-The file stays available if the experiment stops early; its presence does not indicate completion. Existing metadata is never overwritten. Unavailable Git information or package versions are recorded as `null`. The dirty flag includes tracked edits and untracked files, excluding ignored outputs; it does not preserve the edits themselves. This startup record does not capture every random state or enable resume/identical replay. It is ignored with the rest of `GNN/data/`; copy it along with the experiment artifacts when sharing a run.
+Under `settings.pso`, the constructor settings are accompanied by `seed`,
+`round_seed_rule` (`"seed + round (1-based)"`), `round_seeds`, and `rng`
+(`"numpy.random.RandomState (MT19937)"`). The saved list documents the planned
+seed for every round, including rounds not reached if execution stops early.
+
+The file stays available if the experiment stops early; its presence does not indicate completion. Existing metadata is never overwritten. Unavailable Git information or package versions are recorded as `null`. The dirty flag includes tracked edits and untracked files, excluding ignored outputs; it does not preserve the edits themselves. The PSO seed schedule makes search randomness repeatable, but this startup record does not capture every random state, enable resume, or guarantee identical results across software or hardware environments. It is ignored with the rest of `GNN/data/`; copy it along with the experiment artifacts when sharing a run.
 
 Both models now also save the model-neutral `costs_surrogate`, `powers_surrogate`,
 and `evaluations_surrogate` lists. MLP uses `*_mlp` aliases; GNN retains `*_gnn`
@@ -218,6 +277,17 @@ The `analysis/` folder contains baseline scripts, cost-map tools, and explorator
 
 Default script output and checkpoint paths are anchored to the repository location. Explicit `--output` paths are used as supplied (relative paths resolve from the working directory). Maps are saved under `GNN/data/subspace/` by default. Rerunning resumes compatible output; `--overwrite` starts it again. For GNN maps, select the checkpoint with `--model-path`; the script currently defaults to run 11, round 40. Checkpoint and objective metadata are checked before resuming.
 
+[perturbation_cost_map_mlp.py](analysis/perturbation_cost_map_mlp.py) defaults to
+run6's final checkpoint and saves under `MLP/data/subspace/`. Its default filename
+includes the checkpoint directory, checkpoint name, and detector, keeping older
+run1/run3 caches separate. The MLP cost-map cell in `subspace_plot.ipynb` uses the
+selected `run_num` to locate the matching checkpoint-specific map and validates
+its checkpoint hash and objective settings before plotting.
+
+```bash
+/home/xuesi.ma/.conda/envs/ligoopt/bin/python -m analysis.perturbation_cost_map_mlp --device cpu
+```
+
 Open notebooks with the `ligoopt` kernel and run their setup cells first. Their setup resolves the repository root for project imports and existing `GNN/` and `Figures/` paths. The runtime notebook already supplies this setup; the other three notebooks now include it. Scientific cells and saved outputs were preserved. `finesse_test.ipynb` still contains a legacy tuple argument to `finesse_sim()` that needs repair before running all its cells.
 
 - [subspace_plot.ipynb](analysis/subspace_plot.ipynb): cost maps, optimization trajectories, and GNN/Finesse comparisons. Select the intended run, checkpoints, detector, and map files before executing.
@@ -239,6 +309,24 @@ The new MLP checks are tracked under `MLP/tests/` and run separately:
 ```bash
 /home/xuesi.ma/.conda/envs/ligoopt/bin/python -m unittest discover -s MLP/tests -p 'test_*.py' -v
 ```
+
+## Gaussian-process stencil experiment
+
+The independent [GP stencil backend](GP/stencil/README.md) lives alongside
+`MLP/` and `GNN/`, with its own data, checkpoints, and run numbering. Its first
+run reuses stencil run4's 80 training and 15 validation designs, predicts the
+five stencil quantities with uncertainty, and uses PSO to search expected
+improvement before each Finesse feedback evaluation.
+
+```bash
+/home/xuesi.ma/.conda/envs/ligoopt/bin/python -m GP.stencil.run
+```
+
+Use `--base-only` to inspect initial GP predictions without online simulations,
+or `--resume` to continue a started experiment. The GPyTorch backend defaults to
+CUDA when available; select a particular GPU with `--device cuda:3` (automatic
+selection uses logical CUDA 0 and does not find an idle GPU). See the GP README for configuration,
+output locations, and the separate acquisition/physical-cost records.
 
 ## Legacy files
 

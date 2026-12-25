@@ -9,6 +9,7 @@ AGENTS.md
 GEMINI.md
 .vscode/
 .clinerules/
+*.pt
 
 # Local regression tests
 /tests/
@@ -22,3 +23,52 @@ GEMINI.md
 # Generated MLP experiment artifacts (tutorial/source/tests remain tracked)
 /MLP/data/
 /MLP/models/
+/MLP/stencil/data/
+/MLP/stencil/models/
+
+# Generated standalone direct-cost diagnostic artifacts
+/MLP/direct_cost/data/
+/MLP/direct_cost/models/
+
+# Generated Gaussian-process experiment artifacts
+/GP/stencil/data/
+/GP/stencil/models/
+
+cleanup_vscode.py
+/test_cleanup_vscode.py
+
+# Generated reports and executed notebooks. Keep Markdown and report_assets.
+/analysis/surrogate_diagnostics/*.html
+/analysis/surrogate_diagnostics/results_overview*.ipynb
+/finesse_model_test/*_report.html
+/finesse_model_test/results/*
+!/finesse_model_test/results/*.md
+!/finesse_model_test/results/report_assets/
+
+# Abbot method comparison outputs
+/MLP/abbot/method_comparison/*/config.json
+/MLP/abbot/method_comparison/*/measurements.csv
+/MLP/abbot/method_comparison/*/summary.json
+/MLP/abbot/method_comparison/near_minimum.json
+/MLP/abbot/method_comparison/report.html
+
+# Python tooling and coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local environments and credentials
+.venv/
+.env
+.env.*
+!.env.example
+
+# Additional model checkpoints
+*.pth
+*.ckpt
+
+# OS metadata
+.DS_Store
+Thumbs.db

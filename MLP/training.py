@@ -17,6 +17,7 @@ from .data import PowerDataset, DEFAULT_DETECTOR
 from .model import build_power_predictor
 from .losses import DEFAULT_LOSS_CONFIG, PowerPredictionLoss, resolve_loss_config, signed_delta_losses
 from .groups import design_row_metadata, initial_delta_scale, response_metrics
+from utils.progress import write as progress_write
 from utils.training_groups import read_design_group_size, split_design_indices
 
 
@@ -28,6 +29,7 @@ DEFAULT_TRAINING_PARAMS = {
     'save_loss_interval': 5,
     'print_interval': 10,
     'loss': dict(DEFAULT_LOSS_CONFIG),
+    'checkpoint_selection': 'all_row_power_loss',
 }
 
 
@@ -54,6 +56,11 @@ def _training_params(overrides=None, defaults=None):
         raise ValueError('MLP loss settings must be a dictionary.')
     # Partial overrides preserve a fine-tuned checkpoint's other loss settings.
     params['loss'] = resolve_loss_config({**inherited_loss, **params['loss']})
+    if params['checkpoint_selection'] not in ('all_row_power_loss', 'nominal_delta_loss'):
+        raise ValueError('checkpoint_selection must be all_row_power_loss or nominal_delta_loss.')
+    if (params['checkpoint_selection'] == 'nominal_delta_loss'
+            and params['loss']['supervision'] != 'nominal_delta'):
+        raise ValueError('nominal_delta_loss checkpoint selection requires nominal_delta supervision.')
     return params
 
 
@@ -82,6 +89,40 @@ def split_pair_indices(sample_count, train_fraction=0.8, seed=9302, *, group_siz
     return split_design_indices(sample_count, train_fraction, seed, group_size=group_size)
 
 
+@torch.no_grad()
+def _nominal_delta_validation_losses(
+    predictions, targets, criterion, nominal_indices, group_sizes, delta_scale_w,
+):
+    """Measure the existing nominal/delta objective on equal-weight validation rows.
+
+    Predictions are gathered over the entire validation split before pairing,
+    so a nominal reference can be outside its partner's minibatch. Repeating
+    nominal losses and applying size/(size-1) matches the training row mean,
+    including legacy two-row groups and nominal-only groups.
+    """
+    nominal_indices = nominal_indices.to(device=predictions.device)
+    nominal_predictions = predictions[nominal_indices]
+    nominal_targets = targets[nominal_indices]
+    nominal_losses = criterion(nominal_predictions, nominal_targets)
+    delta_losses = torch.zeros_like(nominal_losses)
+    partners = torch.arange(len(predictions), device=predictions.device) != nominal_indices
+    if partners.any() and criterion.config['delta_weight']:
+        sizes = group_sizes.to(device=predictions.device, dtype=torch.float64)[partners]
+        delta_losses[partners] = signed_delta_losses(
+            predictions[partners], targets[partners],
+            nominal_predictions[partners], nominal_targets[partners], delta_scale_w,
+        ) * sizes / (sizes - 1)
+    nominal, delta = nominal_losses.mean().item(), delta_losses.mean().item()
+    scores = {
+        'validation_nominal_loss': nominal,
+        'validation_delta_loss': delta,
+        'validation_nominal_delta_loss': nominal + criterion.config['delta_weight'] * delta,
+    }
+    if not all(math.isfinite(value) for value in scores.values()):
+        raise FloatingPointError('MLP nominal/delta validation loss became non-finite.')
+    return scores
+
+
 def _fit_model(
     model, train_x, train_y, train_weights, validation_x, validation_y,
     checkpoint_path, detector, params, metadata, *, seed,
@@ -106,6 +147,9 @@ def _fit_model(
 
     criterion = PowerPredictionLoss(params['loss'])
     paired = criterion.config['supervision'] == 'nominal_delta'
+    selection = params.get('checkpoint_selection', 'all_row_power_loss')
+    if selection == 'nominal_delta_loss' and not paired:
+        raise ValueError('nominal_delta_loss checkpoint selection requires nominal_delta supervision.')
     if paired:
         if any(value is None for value in (
                 train_nominal_indices, train_group_sizes,
@@ -137,8 +181,8 @@ def _fit_model(
             for inputs, targets in validation_loader:
                 predictions = model(inputs.to(device))
                 targets = targets.to(device)
-                # Preserve the existing all-row power criterion for checkpoint
-                # selection, isolating this experiment's training-loss change.
+                # Keep the historical all-row power loss available under its
+                # existing name, independently of the selected checkpoint rule.
                 total += criterion(predictions, targets).sum().item()
                 predictions_all.append(predictions.cpu())
                 targets_all.append(targets.cpu())
@@ -147,12 +191,18 @@ def _fit_model(
             raise FloatingPointError('MLP validation loss became non-finite.')
         predictions_all, targets_all = torch.cat(predictions_all), torch.cat(targets_all)
         metrics = criterion.power_metrics(predictions_all, targets_all)
+        scores = {'validation_power_loss': result}
         if paired:
+            scores.update(_nominal_delta_validation_losses(
+                predictions_all, targets_all, criterion, validation_nominal_indices,
+                validation_group_sizes, delta_scale_w,
+            ))
             metrics.update(response_metrics(
                 predictions_all, targets_all, validation_nominal_indices,
                 validation_group_sizes, validation_x,
             ))
-        return result, metrics
+        score = scores['validation_nominal_delta_loss'] if selection == 'nominal_delta_loss' else result
+        return score, metrics, scores
 
     def copy_state():
         # A clone is essential: a reference to model.state_dict() would continue
@@ -163,6 +213,8 @@ def _fit_model(
     best_state = None
     best_epoch = None
     best_metrics = None
+    best_scores = None
+    selection_rule_minima = {}
     history = []
     monitor_label = (
         'training monitor' if metadata['validation_mode'] == 'training_monitor_only'
@@ -219,24 +271,34 @@ def _fit_model(
 
         # Always check the first and last epochs, including one-epoch smoke runs.
         if epoch == 1 or epoch % params['save_loss_interval'] == 0 or epoch == params['n_epochs']:
-            current_loss, metrics = validation_loss()
+            current_score, metrics, scores = validation_loss()
             training_loss = total_training_loss / len(train_x)
             history.append({
                 'epoch': epoch, 'training_loss': training_loss,
-                'validation_loss': current_loss, **metrics,
+                'validation_loss': scores['validation_power_loss'],
+                'selection_score': current_score, **scores, **metrics,
             })
             if paired:
                 history[-1].update({
                     'training_nominal_loss': total_nominal_loss / len(train_x),
                     'training_delta_loss': total_delta_loss / len(train_x),
                 })
-            if current_loss < best_loss:
-                best_loss, best_epoch, best_state = current_loss, epoch, copy_state()
+            candidates = {'all_row_power_loss': scores['validation_power_loss']}
+            if paired:
+                candidates['nominal_delta_loss'] = scores['validation_nominal_delta_loss']
+            for rule, score in candidates.items():
+                if rule not in selection_rule_minima or score < selection_rule_minima[rule]['score']:
+                    selection_rule_minima[rule] = {'epoch': epoch, 'score': score}
+            if current_score < best_loss:
+                best_loss, best_epoch, best_state = current_score, epoch, copy_state()
                 best_metrics = dict(metrics)
+                best_scores = dict(scores)
             if epoch == 1 or epoch % params['print_interval'] == 0 or epoch == params['n_epochs']:
-                print(
+                progress_write(
                     f'MLP epoch {epoch}/{params["n_epochs"]}: '
-                    f'training loss {training_loss:.4e}; {monitor_label} loss {current_loss:.4e}; '
+                    f'training loss {training_loss:.4e}; '
+                    f'{monitor_label} {selection} score {current_score:.4e}; '
+                    f'power loss {scores["validation_power_loss"]:.4e}; '
                     f'power MAE {metrics["power_mae"]:.4e}; '
                     f'center MAE {metrics["center_power_mae"]} '
                     f'({metrics["center_sample_count"]} center rows)'
@@ -251,31 +313,41 @@ def _fit_model(
     saved_metadata = dict(metadata)
     saved_metadata.update({
         'hyperparams': dict(params), 'best_epoch': best_epoch,
-        'best_validation_loss': best_loss, 'training_row_count': len(train_x),
+        # Historical loss fields remain power-only; best_epoch and the explicit
+        # selection score identify the checkpoint selected by either rule.
+        'best_validation_loss': best_scores['validation_power_loss'],
+        'best_selection_score': best_loss, 'best_validation_scores': best_scores,
+        'selection_rule_minima': selection_rule_minima,
+        'training_row_count': len(train_x),
         'validation_row_count': len(validation_x), 'history': history,
         'loss_config': dict(criterion.config),
         'best_power_metrics': best_metrics,
-        'checkpoint_selection': 'all_row_power_loss',
+        'checkpoint_selection': selection,
     })
     if paired:
         saved_metadata['delta_scale_w'] = float(delta_scale_w)
     save_checkpoint(checkpoint_path, model, detector, training_metadata=saved_metadata)
     with checkpoint_path.with_suffix('.txt').open('x', encoding='utf-8') as log:
-        log.write(f'MLP loss: {criterion.config}; checkpoint selection: {monitor_label} all-row power loss.\n')
+        log.write(f'MLP loss: {criterion.config}; checkpoint selection: {monitor_label} {selection}.\n')
         if paired:
             log.write(f'Fixed initial-training delta scale: {delta_scale_w:.12g} W.\n')
         log.write('epoch\tweighted_training_loss\tmonitor_loss\tpower_mae\tcenter_power_mae\tcenter_sample_count'
+                  '\tselection_score\tvalidation_power_loss'
+                  + ('\tvalidation_nominal_loss\tvalidation_delta_loss\tvalidation_nominal_delta_loss' if paired else '')
                   + ('\ttraining_nominal_loss\ttraining_delta_loss\tnominal_power_mae\tdelta_mae\tdelta_sign_count\tdelta_sign_accuracy\tperturbation_cost_mae' if paired else '') + '\n')
         for row in history:
             log.write(
                 f'{row["epoch"]}\t{row["training_loss"]:.8e}\t{row["validation_loss"]:.8e}\t'
                 f'{row["power_mae"]:.8e}\t{row["center_power_mae"]}\t{row["center_sample_count"]}'
+                f'\t{row["selection_score"]:.8e}\t{row["validation_power_loss"]:.8e}'
+                + (f'\t{row["validation_nominal_loss"]:.8e}\t{row["validation_delta_loss"]:.8e}'
+                   f'\t{row["validation_nominal_delta_loss"]:.8e}' if paired else '')
                 + (f'\t{row["training_nominal_loss"]:.8e}\t{row["training_delta_loss"]:.8e}'
                    f'\t{row["nominal_power_mae"]:.8e}\t{row["delta_mae"]}'
                    f'\t{row["delta_sign_count"]}\t{row["delta_sign_accuracy"]}'
                    f'\t{row["perturbation_cost_mae"]}' if paired else '') + '\n'
             )
-        log.write(f'Best epoch: {best_epoch}; best {monitor_label} loss: {best_loss:.8e}\n')
+        log.write(f'Best epoch: {best_epoch}; best {monitor_label} selection score: {best_loss:.8e}\n')
     return checkpoint_path
 
 
@@ -333,7 +405,7 @@ def train_base_power_predictor(
         ),
         'current_round': 0,
     }
-    print(f'MLP base data: {len(train_indices)} training rows, {len(validation_indices)} monitoring rows.')
+    progress_write(f'MLP base data: {len(train_indices)} training rows, {len(validation_indices)} monitoring rows.')
     return _fit_model(
         model, dataset.x[train_indices], dataset.y[train_indices],
         torch.ones(len(train_indices)), dataset.x[validation_indices], dataset.y[validation_indices],

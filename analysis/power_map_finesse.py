@@ -21,6 +21,7 @@ import numpy as np
 from tqdm import tqdm
 
 from utils.detectors import POWER_DETECTOR
+from utils.tem00_rtl import tem00_round_trip_loss
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = REPO_ROOT / f"analysis/results/power_map_finesse_{POWER_DETECTOR}_50x50.npz"
@@ -30,18 +31,19 @@ PD_NAME = POWER_DETECTOR
 MAP_POINTS = 501
 APERTURE_RADIUS = 0.17
 FIELDS = ("Power", "w_ITM", "w_ETM", "Loss")
+LOSS_METHOD = "TEM00 circular Gaussian aperture overlap with mirror transmission"
+LEGACY_TRANSMISSIONS = (0.014, 5e-6)
 MAX_WORKERS = min(60, os.cpu_count() or 1)
 
 
 def simulate_point(base_kat, itm_roc, etm_roc):
-    """Return nominal power, both spot radii, and total round-trip loss.
+    """Return nominal power, both spot radii, and total TEM00 round-trip loss.
 
     Preserve the notebook's zero sentinel for unstable or failed-lock points.
     Unexpected errors outside the lock solve propagate and remain retryable.
     """
     from finesse.knm import Map
     from finesse.utilities.maps import circular_aperture
-    from finesse.analysis.actions.operator import Eigenmodes
 
     kat = base_kat.deepcopy()
     kat.ITM.Rc = itm_roc
@@ -58,10 +60,12 @@ def simulate_point(base_kat, itm_roc, etm_roc):
     except Exception as exc:
         print(f"Lock failed at ITM={itm_roc}, ETM={etm_roc}: {exc}", flush=True)
         return 0.0, 0.0, 0.0, 0.0
-    modes = kat.run(Eigenmodes(kat.cavArm, frequency=0.0))
-    indices, losses = modes.loss(remove_planewave_loss=False)
-    return (float(result[PD_NAME]), float(result["w_ITM"]),
-            float(result["w_ETM"]), float(losses[indices[0]]))
+    w_itm, w_etm = float(result["w_ITM"]), float(result["w_ETM"])
+    _, total_rtl = tem00_round_trip_loss(
+        w_itm, w_etm, APERTURE_RADIUS, APERTURE_RADIUS,
+        t_itm=float(kat.ITM.T), t_etm=float(kat.ETM.T),
+    )
+    return float(result[PD_NAME]), w_itm, w_etm, float(total_rtl)
 
 
 def _evaluate_task(task):
@@ -81,7 +85,7 @@ def _save_checkpoint(path, grids, completed):
     temporary = path.with_suffix(".tmp.npz")
     np.savez(temporary, ITM_ROC_List=ITM_ROC_LIST, ETM_ROC_List=ETM_ROC_LIST,
              pd_name=PD_NAME, map_points=MAP_POINTS, aperture_radius=APERTURE_RADIUS,
-             completed_grid=completed, **grids)
+             loss_method=LOSS_METHOD, completed_grid=completed, **grids)
     temporary.replace(path)
 
 
@@ -96,6 +100,7 @@ def _read_checkpoint(path):
         etm = saved["ETM_ROC_List"].copy()
         grids = {key: saved[key].copy() for key in FIELDS}
         completed = saved["completed_grid"].astype(bool, copy=True)
+        loss_method = str(saved["loss_method"]) if "loss_method" in saved else None
     shape = (len(ITM_ROC_LIST), len(ETM_ROC_LIST))
     if not np.array_equal(itm, ITM_ROC_LIST) or not np.array_equal(etm, ETM_ROC_LIST):
         raise ValueError("Saved ROC grid differs; choose another --output or use --overwrite.")
@@ -103,7 +108,22 @@ def _read_checkpoint(path):
         raise ValueError(f"Expected all saved arrays to have shape {shape}.")
     if any(not np.isfinite(grid[completed]).all() for grid in grids.values()):
         raise ValueError("Completed map points contain non-finite values.")
-    return itm, etm, grids, completed
+    if loss_method is None:
+        # Older checkpoints from this script used the original mirror
+        # transmissions and already saved the spot sizes needed for TEM00 RTL.
+        w_itm, w_etm = grids["w_ITM"], grids["w_ETM"]
+        valid = completed & (w_itm > 0) & (w_etm > 0)
+        invalid = completed & (w_itm == 0) & (w_etm == 0)
+        if np.any(completed & ~(valid | invalid)):
+            raise ValueError("Expected two positive spot sizes or two zero sentinels per completed point.")
+        _, grids["Loss"][valid] = tem00_round_trip_loss(
+            w_itm[valid], w_etm[valid], APERTURE_RADIUS, APERTURE_RADIUS,
+            t_itm=LEGACY_TRANSMISSIONS[0], t_etm=LEGACY_TRANSMISSIONS[1],
+        )
+        grids["Loss"][invalid] = 0
+    elif loss_method != LOSS_METHOD:
+        raise ValueError(f"Unrecognized saved RTL calculation: {loss_method!r}.")
+    return itm, etm, grids, completed, loss_method is None
 
 
 def load_power_map(path=DEFAULT_OUTPUT):
@@ -116,7 +136,7 @@ def load_power_map(path=DEFAULT_OUTPUT):
         raise FileNotFoundError(
             f"Power map not found: {path}. Run python -m analysis.power_map_finesse first."
         )
-    itm, etm, grids, completed = _read_checkpoint(path)
+    itm, etm, grids, completed, _ = _read_checkpoint(path)
     if not completed.all():
         raise RuntimeError(
             f"Power map is incomplete ({completed.sum()}/{completed.size} points). "
@@ -148,8 +168,9 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
+    upgraded_loss = False
     if args.output.exists() and not args.overwrite:
-        _, _, grids, completed = _read_checkpoint(args.output)
+        _, _, grids, completed, upgraded_loss = _read_checkpoint(args.output)
     else:
         shape = (len(ITM_ROC_LIST), len(ETM_ROC_LIST))
         grids = {key: np.full(shape, np.nan) for key in FIELDS}
@@ -158,6 +179,9 @@ def main(argv=None):
              for i, j in np.argwhere(~completed)]
     print(f"Completed {completed.sum()}/{completed.size} points. Result: {args.output}")
     if not tasks:
+        if upgraded_loss:
+            _save_checkpoint(args.output, grids, completed)
+            print("Updated total TEM00 RTL using the saved spot sizes.")
         return args.output
     failures = []
     since_save = 0

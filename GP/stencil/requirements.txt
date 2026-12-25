@@ -1,0 +1,2 @@
+# Install with the ligoopt interpreter; CUDA-enabled Torch is already supplied.
+gpytorch==1.15.2

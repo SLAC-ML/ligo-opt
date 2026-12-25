@@ -11,10 +11,29 @@ In [`../run.py`](../run.py), set:
 
 ```python
 SURROGATE_TYPE = "MLP"  # Use "GNN" to select the existing graph network.
-RUN_NUMBER = 13         # Choose an unused number within the selected model's folder.
+MLP_VARIANT = "stencil" # "pointwise" selects the scalar model described below.
+RUN_NUMBER = 8          # Choose an unused number within the selected variant's folder.
 ```
 
-Then run from the repository root:
+The prepared experiment is **stencil run8**, with source and outputs isolated in
+[`stencil/`](stencil/README.md). Its float64 network is **2 -> 64 -> 64 -> 5**,
+using `[ITM_Rc, ETM_Rc]`, SiLU and 10% hidden dropout. It reuses run4's exact
+80 training, 15 validation and five examined evaluation designs, and copies
+run7's base weights and frozen preprocessing without base training. PSO uses
+`NN-predicted physical cost - kappa * MC cost standard deviation` within a fixed
+±270 m ITM / ±250 m ETM neighborhood of the best Finesse-confirmed design. Each
+search shares 64 fixed dropout masks; three rounds with `kappa=0` are followed
+by one with `kappa=0.25`. The 40 Finesse feedback rounds retain 20 fine-tuning
+epochs and newest-feedback weight 100. The physical cost is unchanged. See the
+[run8 contract](stencil/experiments/run8/README.md),
+[manifest](stencil/experiments/run8/manifest.json), and
+[preflight record](stencil/experiments/run8/preflight.json). The completed-run
+report will be `analysis/surrogate_diagnostics/STENCIL_RUN8_FINDINGS.html`.
+Completed run7's uncertainty analysis remains available in its
+[HTML report](../analysis/surrogate_diagnostics/STENCIL_RUN7_FINDINGS.html).
+This parent tutorial describes the existing `MLP_VARIANT = "pointwise"` model.
+
+Launch the prepared run from the repository root:
 
 ```bash
 /home/xuesi.ma/.conda/envs/ligoopt/bin/python run.py
@@ -22,15 +41,70 @@ Then run from the repository root:
 
 Setting the switch to `"MLP"` selects MLP initial training, PSO predictions,
 and feedback fine-tuning together. You do not need to
-edit the optimizer or rename checkpoints. MLP settings are
-`MLP_BASE_TRAINING_PARAMS` and `MLP_FINETUNE_PARAMS` in `run.py`; the original
+edit the optimizer or rename checkpoints. Stencil settings are
+`STENCIL_BASE_TRAINING_PARAMS` and `STENCIL_FINETUNE_PARAMS` in `run.py`;
+pointwise settings are `MLP_BASE_TRAINING_PARAMS` and `MLP_FINETUNE_PARAMS`. The original
 `GNN_BASE_TRAINING_PARAMS` and `GNN_FINETUNE_PARAMS` configure GNN.
-MLP base training runs for 1,000 epochs; GNN base training uses 200.
+Ordinary MLP base training runs for 1,000 epochs; prepared stencil run8 instead
+copies the completed run7 base checkpoint with zero new base optimizer updates.
+GNN base training uses 200.
 Both models use 20 epochs per feedback fine-tuning round.
 
-The complete default experiment still runs 100 initial designs and 40 feedback
-rounds. This is an experiment, not an instant demo. A fresh run will not overwrite
+Prepared stencil run8 reuses the completed run4 initial/supplemental/evaluation labels and runs 40 feedback rounds, with 12,940 fine-tuning optimizer updates. Run7 feedback does not enter its training or initial incumbent.
+This is an experiment, not an instant demo. A fresh run will not overwrite
 an existing run's artifacts, and interrupted runs are not automatically resumed.
+
+### Earlier pointwise run8: lambda 10 paired with run7
+
+Pointwise run8 used
+`delta_weight` (lambda) set to 10 in both the training loss and the combined
+validation checkpoint-selection score. Run7 was the lambda-1 baseline.
+Both base training and every
+feedback fine-tuning round use `checkpoint_selection='nominal_delta_loss'`: save the epoch
+with the lowest validation nominal-power loss plus weighted signed-difference
+loss. Run5 introduced this selection rule with lambda 1; run6 increased lambda
+to 10. Run4 selected by all-row validation power loss instead.
+
+Runs 7 and 8 use `PSO_SEED = 1729`, separate from `INITIAL_DATA_SEED = 9302`. Round N
+resets NumPy's MT19937 random stream to `PSO_SEED + N` immediately before creating
+its swarm. The 40 round seeds are therefore 1730 through 1769. In `metadata.json`,
+`settings.pso` records `seed`, `round_seed_rule` (`"seed + round (1-based)"`),
+`round_seeds`, and `rng` (`"numpy.random.RandomState (MT19937)"`) alongside the
+swarm constructor settings.
+
+Run8 keeps run7's PSO seed, round count, initial data, and other settings fixed;
+only `delta_weight` and the run number change. Matching seeds repeat the search
+random stream; different surrogate costs can still lead to different trajectories.
+Repeating the pair with
+other PSO seeds tests how consistently a weight improves Finesse-verified costs.
+Runs 5 and 6 did not record a PSO seed, so their exact searches cannot be recreated
+by this addition. Matching seeds also does not guarantee identical results across
+software or hardware environments.
+
+The remaining budgets stay at 1,000 base epochs, 20 epochs per fine-tuning round,
+and 40 PSO feedback rounds with 20 particles and 100 iterations per search.
+Automatic newest-feedback sample weighting is 100 for these five-sample batches;
+it and the PSO objective weights are separate from lambda.
+
+`INITIAL_DATA_REUSE_SOURCE` points to `MLP/data/run4/base_500.h5`. When you launch,
+startup validates and copies that file and its neighboring `initial_samples.csv`
+into the selected new run directory, preserving the original labels and row order used
+by runs 5, 6, and 7. The same seed, 9302, keeps the 80 training and 20 validation designs
+and input normalization unchanged. The fixed difference scale is recalculated
+from those same initial training labels (approximately 8.9252 W), then reused in
+every fine-tuning round. Source paths and hashes are recorded in the new run's
+metadata.
+
+Stencil run1 reuses these labels, split, scale, and PSO controls with the separate
+stencil implementation. Run2 changed its top-level stencil training scale
+multiplier to 0.1, giving effective training/selection scale about 0.89252 W.
+Completed run3 kept this scale and run2's normalization but filtered training
+and selection to all-five-stable groups: 63 training and 15 validation stencils
+from the original split. The original 500 labels remain on disk. Fine-tuning
+inherits the same policy and frozen preprocessing. Completed run4 retained those controls, added 17 separate training stencils and reserved five test stencils. Run5 reuses these files and adds nominal beam-size inputs.
+Newest feedback weight is explicitly 100. Pointwise settings are unchanged.
+For a later experiment that generates new initial
+data, choose a fresh run number and set `INITIAL_DATA_REUSE_SOURCE = None`.
 
 ## 2. Find your way around the code
 
@@ -125,6 +199,21 @@ With only one initial design, all five examples are used for training and
 monitoring; that monitoring loss is not an independent accuracy estimate.
 Older datasets without group metadata continue to use nominal/perturbed pairs.
 
+Checkpoint selection measures validation predictions without updating weights.
+The `checkpoint_selection` training setting chooses the score:
+
+| Setting | Score minimized to select the saved epoch |
+| --- | --- |
+| `all_row_power_loss` | Power criterion averaged over all nominal and perturbed validation samples; run4's rule and the standalone training default |
+| `nominal_delta_loss` | Nominal-power criterion plus weighted signed-difference loss, using the training formula and fixed training-derived scale; used in runs 5–8 |
+
+Validation uses equal sample weights. Feedback weights still apply only during
+training. Set the rule in both `MLP_BASE_TRAINING_PARAMS` and
+`MLP_FINETUNE_PARAMS` to configure a full run; standalone fine-tuning inherits
+the previous checkpoint's rule unless explicitly overridden. Checkpoints without
+a saved rule retain `all_row_power_loss`. The new rule requires
+`supervision='nominal_delta'`.
+
 After a PSO search, real Finesse supplies one new nominal example and four fixed-q
 perturbations (one example in nominal-only mode). Fine-tuning starts from the
 previous checkpoint and trains on every new example plus historical training
@@ -154,7 +243,7 @@ MLP_LOSS_CONFIG = {
     'center_width': 0.01,      # Smooth emphasis falls away outside this band.
     'center_error_scale': 0.001,  # Scale of power errors to pay close attention to.
     'center_weight': 10.0,     # Strength of the extra center term.
-    'delta_weight': 1.0,       # Strength of signed perturbation supervision.
+    'delta_weight': 10.0,      # Run8: strength of signed perturbation supervision.
     'delta_scale_floor_w': 1.0,  # Minimum fixed delta scale, in watts.
 }
 ```
@@ -202,8 +291,14 @@ $\beta_c=\log(1+s/(1+P_c))$ for $s=0.001$. This converts the requested power-err
 scale into the network's log-power units. With `supervision='nominal_delta'`,
 this criterion applies only to nominal predictions during training. With
 `supervision='row_power'`, training averages it over all rows as before.
-Checkpoint selection retains the existing all-row power criterion with unit
-feedback weights, so the comparison changes only the training loss.
+Checkpoint selection is configured separately from this training objective.
+Run5 changed the selection rule to `nominal_delta_loss` while keeping run4's
+training objective unchanged. Run6 retained this rule and increased
+`delta_weight` from 1 to 10. Run7 returns to 1 and adds a recorded PSO seed schedule;
+run8 uses 10 with the same schedule and other settings for the matched comparison.
+The same weight applies to the difference term
+in training and combined validation loss; the fixed difference scale stays
+approximately 8.9252 W for the reused initial training data.
 
 The first term still teaches the overall curve. The extra term makes tiny errors
 near the plateau produce a useful training signal, while its slope remains bounded
@@ -226,7 +321,18 @@ training and fine-tuning keep these metrics in `training_metadata['history']` an
 `training_metadata['best_power_metrics']`, and save the resolved loss configuration.
 The signed-difference experiment also logs nominal-power MAE, delta MAE by
 direction, significant-sign accuracy with counts, and perturbation-cost error.
-These diagnostics do not change checkpoint selection.
+These MAE and sign diagnostics remain reporting metrics; `nominal_delta_loss`
+selects by the combined loss formula, rather than by delta MAE or sign accuracy.
+
+Both selection scores and their loss components are recorded during validation.
+`history[*]['validation_loss']` and `best_validation_loss` keep their all-row
+power-loss meaning for compatibility. `best_validation_loss` is the power loss
+at the saved epoch; under the new rule it need not be the minimum power loss
+across epochs. Use `checkpoint_selection`, `history[*]['selection_score']`,
+`best_selection_score`, and `best_epoch` to identify the actual selection.
+`selection_rule_minima` also records each rule's best observed epoch and score.
+When adapting older analysis code to run5 and later, use the saved epoch or selection
+score to mark the chosen checkpoint instead of minimizing `validation_loss`.
 
 Optimization, MLP training defaults, and the subspace analysis share
 `POWER_DETECTOR = "p_ITM_p2_i"` from `utils/detectors.py`. The notebook rejects
@@ -247,6 +353,9 @@ checkpoint into signed-difference supervision, pass
 alongside the other desired fine-tuning settings. A partial override preserves
 the checkpoint's remaining loss settings. Keep the comparison's original
 architecture and training settings fixed when evaluating the new loss.
+To change only the selection rule for standalone fine-tuning of a nominal/delta
+checkpoint, pass `hyperparams={'checkpoint_selection': 'nominal_delta_loss'}`
+alongside any desired epoch and optimizer settings.
 
 ## 7. Inspect results and check quality
 
