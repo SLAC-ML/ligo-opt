@@ -4,7 +4,7 @@ __pycache__/
 runs/
 Figures/
 *.egg-info/
-GNN/models/*
+/archive/GNN/models/
 AGENTS.md
 GEMINI.md
 .vscode/
@@ -15,7 +15,7 @@ GEMINI.md
 /tests/
 
 # Generated experiment data
-/GNN/data/
+/archive/GNN/data/
 
 # Generated analysis results
 /analysis/results/
@@ -27,12 +27,12 @@ GEMINI.md
 /MLP/stencil/models/
 
 # Generated standalone direct-cost diagnostic artifacts
-/MLP/direct_cost/data/
-/MLP/direct_cost/models/
+/archive/MLP/direct_cost/data/
+/archive/MLP/direct_cost/models/
 
 # Generated Gaussian-process experiment artifacts
-/GP/stencil/data/
-/GP/stencil/models/
+/archive/GP/stencil/data/
+/archive/GP/stencil/models/
 
 cleanup_vscode.py
 /test_cleanup_vscode.py
@@ -72,3 +72,6 @@ htmlcov/
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Local rebuilds of the archived stencil reports
+/analysis/surrogate_diagnostics/STENCIL_RUN[1-4]_FINDINGS.md

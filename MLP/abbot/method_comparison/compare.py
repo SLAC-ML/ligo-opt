@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+from functools import cache
 from itertools import combinations
 from pathlib import Path
 from time import perf_counter
@@ -11,17 +12,26 @@ import numpy as np
 import torch
 from scipy.optimize import minimize
 
-from MLP.abbot import run
+import run
 
 ROOT = Path(__file__).resolve().parent
 GREEDY = ROOT.parent / "runs/initial_sweep/n05_w025"
-CONFIG = json.loads((GREEDY / "config.json").read_text())
 N_INIT = 5
 BUDGET = 70
 MEMBERS = 5
-SCALE = CONFIG["delta_scale_w"]
 WEIGHT = 0.25
 SPAN = run.UPPER - run.LOWER
+
+
+@cache
+def baseline_config():
+    """Defer local campaign reads until a comparison actually needs them."""
+    path = GREEDY / "config.json"
+    if not path.is_file() or not (GREEDY / "measurements.csv").is_file():
+        raise FileNotFoundError(
+            f"Missing greedy baseline in {GREEDY}. See MLP/abbot/README.md for setup."
+        )
+    return json.loads(path.read_text())
 
 
 def read_rows(folder):
@@ -59,7 +69,7 @@ def direct_search(rows, grid, observe):
     ordered = sorted(costs, key=costs.get)
     simplex = next(np.array(triple) for triple in combinations(ordered, 3)
                    if np.linalg.matrix_rank(np.diff(triple, axis=0)) == 2)
-    rng = np.random.default_rng(CONFIG["seed"])
+    rng = np.random.default_rng(baseline_config()["seed"])
     restart = 0
     start = perf_counter()
 
@@ -124,12 +134,13 @@ def train_member(net, x, y, epochs):
 
 def encode(labels):
     delta = labels[:, :4]
-    return np.column_stack((np.sign(delta) * np.log1p(abs(delta) / SCALE), np.log(labels[:, 4:])))
+    scale = baseline_config()["delta_scale_w"]
+    return np.column_stack((np.sign(delta) * np.log1p(abs(delta) / scale), np.log(labels[:, 4:])))
 
 
 def decode(values):
     delta = values[..., :4]
-    return np.concatenate((np.sign(delta) * np.expm1(abs(delta)) * SCALE,
+    return np.concatenate((np.sign(delta) * np.expm1(abs(delta)) * baseline_config()["delta_scale_w"],
                            np.exp(values[..., 4:])), axis=-1)
 
 
@@ -177,7 +188,7 @@ def info_point(model, points, labels, grid, score):
 
 
 def search(rows, grid, observe, score, method, device):
-    rng = np.random.default_rng(CONFIG["seed"])
+    rng = np.random.default_rng(baseline_config()["seed"])
     while len(rows) < BUDGET:
         points, labels = data(rows)
         start = perf_counter()
@@ -206,7 +217,7 @@ def search(rows, grid, observe, score, method, device):
 def recommend(rows, grid, score, template, device, method):
     points, labels = data(rows)
     if method == "greedy":
-        predict, _ = run.fit(points, labels, SCALE, device, BUDGET - N_INIT)
+        predict, _ = run.fit(points, labels, baseline_config()["delta_scale_w"], device, BUDGET - N_INIT)
     else:
         _, samples = ensemble(points, labels, device)
 
@@ -222,7 +233,7 @@ def recommend(rows, grid, score, template, device, method):
     return result
 
 
-def main(method, device):
+def main(method, device, output_dir=None):
     device = torch.device(device)
     if device.type == "cuda":
         torch.cuda.set_device(device)
@@ -230,12 +241,14 @@ def main(method, device):
     template = run.base_kat.deepcopy()
     template.modes(maxtem=0)
     grid = candidates()
+    config = baseline_config()
     baseline = read_rows(GREEDY)
-    assert len(baseline) == BUDGET and CONFIG["perturbation_weight"] == WEIGHT
+    if len(baseline) != BUDGET or config["perturbation_weight"] != WEIGHT:
+        raise ValueError("Expected the 70-design greedy baseline at 25% perturbation weight.")
     rows = baseline if method == "greedy" else baseline[:N_INIT]
     score, _ = run.make_objective(data(rows)[1][0], WEIGHT, .5)
-    folder = ROOT / method
-    folder.mkdir()
+    folder = output_dir if output_dir is not None else ROOT / method
+    folder.mkdir(parents=True, exist_ok=False)
     run.write_json(folder / "config.json", dict(method=method, initial_source=str(GREEDY),
                    seed=0, budget=BUDGET, initial=N_INIT, perturbation_weight=WEIGHT,
                    device=str(device), candidates=len(grid), members={"direct":0,"greedy":1}.get(method,5)))
@@ -274,5 +287,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("method", choices=["direct", "greedy", "ensemble", "info"])
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--output-dir", type=Path, help="New result directory (defaults to the method name).")
     main(**vars(parser.parse_args()))
-

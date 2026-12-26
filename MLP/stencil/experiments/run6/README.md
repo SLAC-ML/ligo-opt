@@ -18,7 +18,7 @@ for the four perturbations retain the existing two-input stencil convention.
 From `/home/xuesi.ma/ligo-opt`, run:
 
 ```bash
-/home/xuesi.ma/.conda/envs/ligoopt/bin/python run.py
+/home/xuesi.ma/.conda/envs/ligoopt/bin/python -m archive.run
 ```
 
 Preparation does not start training or PSO. Production directories remain

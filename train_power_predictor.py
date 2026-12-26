@@ -18,7 +18,7 @@ import torch_geometric as pyg
 from torch_geometric.loader import DataLoader
 from torch_geometric.data import Dataset
 
-from GNN.power_predictor import build_power_predictor
+from archive.GNN.power_predictor import build_power_predictor
 from utils.training_groups import read_design_group_size, split_design_indices
 
 class PowerDataset(Dataset):
@@ -181,6 +181,6 @@ def train_base_power_predictor(
 
 if __name__ == '__main__':
     train_base_power_predictor(
-        dataset_path='GNN/data/run6/base_25.h5',
-        checkpoint_path='GNN/models/run6/base_25_gat10_kan5.pt',
+        dataset_path='archive/GNN/data/run6/base_25.h5',
+        checkpoint_path='archive/GNN/models/run6/base_25_gat10_kan5.pt',
     )

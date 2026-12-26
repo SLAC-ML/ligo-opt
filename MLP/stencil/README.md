@@ -57,7 +57,7 @@ standalone HTML.
 
 ## Prepared full run: stencil run8
 
-The current [`../../run.py`](../../run.py) selects `MLP_VARIANT="stencil"`,
+The current [`../../archive/run.py`](../../archive/run.py) selects `MLP_VARIANT="stencil"`,
 `RUN_NUMBER=8` and two ROC inputs. The float64 network is
 **2 -> 64 -> 64 -> 5**, with SiLU and **10% dropout after each hidden layer**.
 It has 4,677 trainable parameters and starts from an exact copy of run7's base
@@ -67,7 +67,7 @@ performs no optimizer updates.
 Launch from the repository root:
 
 ```bash
-/home/xuesi.ma/.conda/envs/ligoopt/bin/python run.py
+/home/xuesi.ma/.conda/envs/ligoopt/bin/python -m archive.run
 ```
 
 Run8 keeps run4's exact **80 training + 15 validation + five examined evaluation

@@ -102,7 +102,7 @@
   "effective_delta_scale_w": 0.892519708813148,
   "planned_total_optimizer_updates": 25940,
   "diagnostic_grid": {
-    "path": "/home/xuesi.ma/ligo-opt/GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz",
+    "path": "/home/xuesi.ma/ligo-opt/archive/GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz",
     "sha256": "711516399be75c4a4803b2870a0e1f9ff11dd287d7737bb0d6f6657ef86c189e",
     "true_labels": "total_cost_only"
   },

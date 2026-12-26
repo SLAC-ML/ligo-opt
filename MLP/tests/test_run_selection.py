@@ -1,8 +1,8 @@
-"""Check that run.py's single switch selects a complete, isolated MLP run.
+"""Check that archive/run.py's single switch selects a complete, isolated MLP run.
 
 The driver is executed in a private module with an edited AST constant and a
 fake repository root. This exercises its real import-time path construction
-without changing run.py or creating any files in real experiment directories.
+without changing archive/run.py or creating any files in real experiment directories.
 Only expensive simulation, training, and searching are mocked.
 """
 
@@ -27,7 +27,7 @@ from MLP.model import DEFAULT_MODEL_CONFIG, build_power_predictor
 from MLP.tests.test_workflow import DETECTOR, SMALL_MODEL, write_graphs
 
 
-RUN_SOURCE = Path(__file__).resolve().parents[2] / "run.py"
+RUN_SOURCE = Path(__file__).resolve().parents[2] / "archive/run.py"
 
 
 def load_driver(root, surrogate, *, reuse_source=None, variant="pointwise", run_number=7):
@@ -46,7 +46,7 @@ def load_driver(root, surrogate, *, reuse_source=None, variant="pointwise", run_
                 if isinstance(target, ast.Name) and target.id in values:
                     statement.value = ast.Constant(values[target.id])
     module = types.ModuleType("mlp_selection_test_driver")
-    module.__file__ = str(root / "run.py")
+    module.__file__ = str(root / "archive/run.py")
     exec(compile(ast.fix_missing_locations(tree), str(RUN_SOURCE), "exec"), module.__dict__)
     return module
 
@@ -160,8 +160,8 @@ class RunSelectionTests(unittest.TestCase):
             with self.subTest(surrogate=surrogate), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 driver = load_driver(root, surrogate)
-                expected_data = root / surrogate / "data" / "run7"
-                expected_models = root / surrogate / "models" / "run7"
+                expected_data = root / ("archive/GNN" if surrogate == "GNN" else surrogate) / "data" / "run7"
+                expected_models = root / ("archive/GNN" if surrogate == "GNN" else surrogate) / "models" / "run7"
                 self.assertEqual(driver.DATA_DIR, expected_data)
                 self.assertEqual(driver.MODEL_DIR, expected_models)
                 self.assertEqual(driver.INITIAL_GRAPH_COUNT, 15)

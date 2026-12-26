@@ -23,7 +23,7 @@ then stays fixed. All model weights start fresh with seed 9302.
 Run from the repository root:
 
 ```bash
-/home/xuesi.ma/.conda/envs/ligoopt/bin/python run.py
+/home/xuesi.ma/.conda/envs/ligoopt/bin/python -m archive.run
 ```
 
 Outputs will be under `MLP/stencil/data/run5/` and `MLP/stencil/models/run5/`.

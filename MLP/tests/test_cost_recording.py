@@ -101,7 +101,7 @@ class MlpCostRecordingTests(unittest.TestCase):
         self.assertEqual(len(self._rows(self.shared_csv)), 1)
 
     def test_full_mlp_cost_forwards_the_dedicated_csv_to_the_calculator(self):
-        manipulation = types.ModuleType('GNN.GNN_utils')
+        manipulation = types.ModuleType('utils.cavity_geometry')
         manipulation.kat_manipulation = Mock(return_value=object())
         perturbation = types.ModuleType('perturbation')
         perturbation.calc_perturbed_params = Mock(
@@ -116,7 +116,7 @@ class MlpCostRecordingTests(unittest.TestCase):
         ]
         dedicated = self.root / 'map_records.csv'
         with patch.dict(sys.modules, {
-            'GNN.GNN_utils': manipulation,
+            'utils.cavity_geometry': manipulation,
             'perturbation': perturbation,
             'utils.finesse_base': finesse,
         }):

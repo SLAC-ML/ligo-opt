@@ -2,8 +2,8 @@ import os
 
 from utils.calc import COST_MODE, calc_cost
 from oracles import finesse_sim
-from GNN.GNN_run import GNNPowerPredictor
-from GNN.GNN_utils import model_to_nx_port, append_graph_to_h5, kat_manipulation
+from archive.GNN.GNN_run import GNNPowerPredictor
+from archive.GNN.GNN_utils import model_to_nx_port, append_graph_to_h5, kat_manipulation
 from perturbation import calc_perturbed_params, roc_perturbation_percent
 from utils.cavity_stability import (
     DEFAULT_CAVITY_LENGTH_M, stable_stencil_mask, validate_stability_policy,
@@ -13,7 +13,7 @@ import numpy as np
 
 # Controls how many cavity evaluations are performed for each objective call.
 #
-# "nominal":   run only the design point D (1 GNN/Finesse evaluation). This mode
+# "nominal":   run only the design point D (1 archive/GNN/Finesse evaluation). This mode
 #              is valid only with utils.calc.COST_MODE == "design_power".
 # "perturbed": run D plus ITM +/- Delta and ETM +/- Delta (5 evaluations total),
 #              retaining the data needed by perturbation/full cost modes.

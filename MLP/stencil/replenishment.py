@@ -265,7 +265,7 @@ def prepare_manifest(manifest_path=DEFAULT_MANIFEST, *,
 def _simulate_design(itm, etm):
     """Yield exactly five labeled graphs using the original fixed-q convention."""
     import perturbation
-    from GNN.GNN_utils import kat_manipulation, model_to_nx_port
+    from archive.GNN.GNN_utils import kat_manipulation, model_to_nx_port
     from oracles import finesse_sim
     from utils.finesse_base import base_kat
 
@@ -283,7 +283,7 @@ def _simulate_design(itm, etm):
 
 def _simulate_role(manifest_path, output_path, role):
     """Generate new role-specific labels, without modifying any original source."""
-    from GNN.GNN_utils import append_graph_to_h5
+    from archive.GNN.GNN_utils import append_graph_to_h5
     from perturbation import roc_perturbation_percent
     from utils.progress import progress_bar, write
     from utils.training_groups import INITIAL_SAMPLE_TYPES

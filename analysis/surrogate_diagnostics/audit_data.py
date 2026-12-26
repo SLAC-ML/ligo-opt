@@ -11,7 +11,7 @@ from .dataset import fingerprints, load_groups, repo_path, write_csv, write_json
 
 def check_inference(groups):
     # Imported only on request. This uses beam tracing, never a power solve.
-    from GNN.GNN_utils import kat_manipulation
+    from utils.cavity_geometry import kat_manipulation
     from MLP.data import kat_to_features
     from MLP.predictor import MLPPowerPredictor
     from utils.finesse_base import gnn_base_kat

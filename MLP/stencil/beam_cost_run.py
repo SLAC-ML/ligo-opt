@@ -16,6 +16,7 @@ from utils.beam_cost import (
     BROWNIAN_REFERENCE_PER_M, DEFAULT_APERTURE_RADIUS_M, RTL_COST_REFERENCE_PPM, RTL_COST_WEIGHT,
     beam_width_cost,
 )
+from utils.cavity_geometry import LOWER_ROCS_M, UPPER_ROCS_M
 from utils.cavity_stability import cavity_g
 from utils.finesse_base import gnn_base_kat
 from .checkpoint import save_checkpoint
@@ -32,8 +33,6 @@ DEFAULT_REFERENCE_GRID = (
 )
 DEFAULT_DATA_DIR = STENCIL_DIR / "data/beam_cost"
 DEFAULT_MODEL_DIR = STENCIL_DIR / "models/beam_cost"
-LOWER_ROCS_M = (-4134.0, 1745.0)
-UPPER_ROCS_M = (-1434.0, 4245.0)
 MODEL_CONFIG = {"output_mode": BEAM_RADII_OUTPUT_MODE, "output_size": 2}
 LEARNING_RATE = 2e-3
 PSO_SETTINGS = {"pop": 20, "w": 0.9, "c1": 2.0, "c2": 0.4}

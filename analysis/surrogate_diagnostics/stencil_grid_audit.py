@@ -109,7 +109,7 @@ def native_checks(model_paths, params, indices, analytic, settings, detector):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--cache", default="GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz")
+    parser.add_argument("--cache", default="archive/GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz")
     parser.add_argument("--stencil-data", default="MLP/stencil/data/run1")
     parser.add_argument("--trajectory-summary", help="Defaults to outputs/<saved-run-label>_trajectory/summary.json beside this module.")
     args = parser.parse_args(argv)

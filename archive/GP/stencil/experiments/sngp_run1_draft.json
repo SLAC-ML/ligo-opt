@@ -1,0 +1,91 @@
+{
+  "schema": "sngp_stencil_design_draft_v1",
+  "status": "design_draft_implementation_required",
+  "proposed_package": "SNGP.stencil",
+  "proposed_model_kind": "sngp_stencil",
+  "reference_config": "archive/GP/stencil/configs/run1.json",
+  "controls_to_copy_exactly": [
+    "sources", "expected_sha256", "input_bounds", "physics", "acquisition",
+    "pso", "total_rounds", "seeds.pso", "seeds.mc"
+  ],
+  "cohorts": {
+    "initial_training_designs": 80,
+    "validation_designs": 15,
+    "feedback_attempts": 40,
+    "normalization": "copy_or_verify_initial_GP_training_only_then_freeze",
+    "validation_role": "diagnostics_only",
+    "historical_gp_feedback": "separate_offline_diagnostic_only"
+  },
+  "feature_network": {
+    "dtype": "float64",
+    "input_features": ["ITM_Rc", "ETM_Rc"],
+    "input_normalization": "existing_fixed_0_to_1_bounds",
+    "embedding": "fixed_isometric_zero_padding",
+    "width": 16,
+    "residual_blocks": 2,
+    "branch_linear_layers": 2,
+    "activation": "relu",
+    "residual_gain": 0.5,
+    "spectral_norm_bound": 0.9,
+    "spectral_norm_method": "exact_svd_rescaling",
+    "dropout": 0.0,
+    "feature_layer_normalization": false,
+    "inference_updates_state": false
+  },
+  "heads": {
+    "output_names": ["z0", "a_ITM", "b_ITM", "a_ETM", "b_ETM"],
+    "conditional_independence": true,
+    "likelihood": "gaussian",
+    "target_transform": "existing_log1p_nominal_odd_even_stencil",
+    "random_features": 256,
+    "random_feature_kernel": "rbf",
+    "random_feature_frequency_distribution": "standard_normal",
+    "random_feature_phase_distribution": "uniform_0_2pi",
+    "random_feature_seed": 39302,
+    "random_feature_arrays_shared_across_heads": true,
+    "random_features_fixed_across_rounds": true,
+    "per_head_lengthscale": true,
+    "per_head_kernel_variance": true,
+    "initial_lengthscale": 1.0,
+    "initial_kernel_variance": 1.0,
+    "lengthscale_bounds": [0.01, 5.0],
+    "kernel_variance_bounds": [0.0001, 10000.0],
+    "standardized_noise_variance": [0.000001, 0.000001, 0.000001, 0.000001, 0.000001],
+    "noise_trainable": false,
+    "numerical_jitter": 0.0000000001,
+    "posterior_solver": "data_space_cholesky",
+    "prediction_variance": "latent_excludes_observation_noise_and_jitter",
+    "posterior_rebuild": "all_current_observed_rows_once_after_final_feature_freeze"
+  },
+  "training": {
+    "objective": "summed_masked_gaussian_negative_log_marginal_likelihood",
+    "output_weights": "analytically_integrated_same_posterior_for_mean_and_covariance",
+    "optimizer": "adamw",
+    "batching": "full_current_conditioning_population",
+    "base_steps": 1000,
+    "base_learning_rate": 0.001,
+    "feedback_steps": 200,
+    "feedback_learning_rate": 0.0001,
+    "network_weight_decay": 0.0001,
+    "kernel_weight_decay": 0.0,
+    "base_seed": 9302,
+    "round_fit_seed": "9302 + round",
+    "warm_start": "network_and_kernel_parameters",
+    "optimizer_state": "reset_per_stage",
+    "selection": "best_finite_training_objective_including_incoming_state",
+    "newest_feedback_weight": 1.0,
+    "nonfinite_failure": "stop_stage_preserve_diagnostics_no_success_commit"
+  },
+  "proposed_paths": {
+    "data_dir": "SNGP/stencil/data/run1",
+    "models_dir": "SNGP/stencil/models/run1",
+    "output_dir": "analysis/surrogate_diagnostics/outputs/sngp_stencil_run1"
+  },
+  "limitations": [
+    "Gaussian posterior is conditional on learned features and point-estimated kernel parameters",
+    "Finite RFF approximates an RBF kernel, changing the current Matern kernel too",
+    "Spectral normalization does not guarantee calibration or improved search",
+    "Inherited standardized noise can exceed the small physical response scale",
+    "This design draft is not accepted by the existing GP run CLI"
+  ]
+}

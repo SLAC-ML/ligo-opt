@@ -24,8 +24,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from analysis.direct_cost_mlp import _completed_fit, load_config
-from MLP.direct_cost.dataset import prepare_data
-from MLP.direct_cost.evaluation import load_grid_benchmark
+from archive.MLP.direct_cost.dataset import prepare_data
+from archive.MLP.direct_cost.evaluation import load_grid_benchmark
 from utils.cavity_stability import stable_stencil_mask
 
 
@@ -187,7 +187,7 @@ def generate(output_dir=OUTPUT, resolution=200):
     if not isinstance(resolution, int) or not 50 <= resolution <= 1000:
         raise ValueError("resolution must be between 50 and 1000.")
     output = Path(output_dir)
-    config = load_config(ROOT / "MLP/direct_cost/configs/run1.json")
+    config = load_config(ROOT / "archive/MLP/direct_cost/configs/run1.json")
     protected = json.loads((ROOT / "analysis/surrogate_diagnostics/outputs/direct_cost_run1_audit/source_hashes.json").read_text())["before"]
     for path, digest in protected.items():
         if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:

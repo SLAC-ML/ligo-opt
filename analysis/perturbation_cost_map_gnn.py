@@ -22,7 +22,7 @@ from tqdm import tqdm
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # Checkpoint selected in the notebook; edit here or pass --model-path.
-GNN_CHECKPOINT_PATH = REPO_ROOT / "GNN/models/run11/power_predictor_ligoParams_finetuned_round40.pt"
+GNN_CHECKPOINT_PATH = REPO_ROOT / "archive/GNN/models/run11/power_predictor_ligoParams_finetuned_round40.pt"
 
 ITM_ROC_NOMINAL = -1934.0
 ETM_ROC_NOMINAL = 2245.0
@@ -33,13 +33,13 @@ ETM_ROC_LIST = np.linspace(ETM_ROC_NOMINAL - 500.0, ETM_ROC_NOMINAL + 2000.0, GR
 from utils.detectors import POWER_DETECTOR
 
 DEFAULT_PD_NAME = POWER_DETECTOR
-OUTPUT_DIRECTORY = REPO_ROOT / "GNN/data/subspace"
+OUTPUT_DIRECTORY = REPO_ROOT / "archive/GNN/data/subspace"
 DEFAULT_SAVE_EVERY = 10
 
 
 def full_gnn_cost(itm_roc, etm_roc, pd_name, predictor):
     """Compute the COST_MODE objective from nominal and four perturbed graphs."""
-    from GNN.GNN_utils import kat_manipulation
+    from utils.cavity_geometry import kat_manipulation
     from perturbation import calc_perturbed_params
     from utils.finesse_base import base_kat
     from utils import calc
@@ -154,7 +154,7 @@ def parse_args(argv=None):
     parser.add_argument("--model-path", type=Path, default=GNN_CHECKPOINT_PATH)
     parser.add_argument(
         "--output", type=Path, default=None,
-        help="result .npz file (default: GNN/data/subspace/<COST_MODE>_cost_map_gnn_<DETECTOR>_50x50.npz)",
+        help="result .npz file (default: archive/GNN/data/subspace/<COST_MODE>_cost_map_gnn_<DETECTOR>_50x50.npz)",
     )
     parser.add_argument("--device", default=None, help="e.g. cpu, cuda, cuda:0 (default: automatic)")
     parser.add_argument("--pd-name", default=DEFAULT_PD_NAME)
@@ -174,7 +174,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     from utils import calc
-    from GNN.GNN_run import GNNPowerPredictor
+    from archive.GNN.GNN_run import GNNPowerPredictor
 
     if calc.COST_MODE not in {"design_power", "perturbation", "full"}:
         raise ValueError(f"Unknown COST_MODE in utils/calc.py: {calc.COST_MODE!r}")

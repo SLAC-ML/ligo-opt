@@ -21,7 +21,7 @@ confidence bound or a guarantee of lower Finesse reference cost.
 From `/home/xuesi.ma/ligo-opt`:
 
 ```bash
-/home/xuesi.ma/.conda/envs/ligoopt/bin/python run.py
+/home/xuesi.ma/.conda/envs/ligoopt/bin/python -m archive.run
 ```
 
 Preparation does not launch the experiment. Run the scratch-directory preflight
@@ -44,7 +44,7 @@ automatically resumed.
 | `MLP/stencil/acquisition.py` | PSO acquisition score, candidate validity, selected-candidate records |
 | `MLP/stencil/uncertainty.py` | Fixed dropout-mask bank and joint stochastic NN predictions |
 | `MLP/stencil/acquisition_run.py` | Frozen run8 settings, exact base checkpoint copy, Finesse incumbent, local bounds, duplicate exclusions |
-| `run.py` | Connect acquisition PSO, Finesse evaluation, replay fine-tuning, and saved records |
+| `archive/run.py` | Connect acquisition PSO, Finesse evaluation, replay fine-tuning, and saved records |
 | `analysis/surrogate_diagnostics/build_stencil_run8_report.py` | Completed-run Markdown, plots, evidence tables, and HTML report |
 
 **`utils/calc.py` keeps the existing physical cost definition.** NN powers and

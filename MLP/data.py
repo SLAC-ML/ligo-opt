@@ -2,7 +2,7 @@
 
 The simulator already saves graphs to HDF5. We reuse those files, but the MLP
 does not do graph message passing: each graph contributes just four inputs and
-the measured power at one detector. This also keeps the GNN/MLP comparison on
+the measured power at one detector. This also keeps the archive/GNN/MLP comparison on
 the same expensive Finesse simulations.
 """
 

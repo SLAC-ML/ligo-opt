@@ -22,7 +22,7 @@ Selection uses geometry only. Stable low-power or failed-lock labels are kept.
 Launch from the repository root:
 
 ```bash
-/home/xuesi.ma/.conda/envs/ligoopt/bin/python run.py
+/home/xuesi.ma/.conda/envs/ligoopt/bin/python -m archive.run
 ```
 
 The launch generates the separate training extension, checks 80 training and

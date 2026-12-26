@@ -39,7 +39,7 @@ def _copy_training_probe(source, destination, group_index):
 
 def run_preflight():
     root = Path(__file__).resolve().parents[2]
-    loaded = runpy.run_path(str(root / 'run.py'), run_name='acquisition_preflight_only')
+    loaded = runpy.run_path(str(root / 'archive/run.py'), run_name='acquisition_preflight_only')
     driver = loaded['_prepare_new_run'].__globals__
     validate_driver(driver)
     production = (Path(driver['DATA_DIR']), Path(driver['MODEL_DIR']))

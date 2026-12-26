@@ -16,13 +16,13 @@ import numpy as np
 import torch
 
 from analysis.direct_cost_mlp import _completed_fit, load_config, predict_stable_grid
-from MLP.direct_cost.dataset import prepare_data
-from MLP.direct_cost.evaluation import load_grid_benchmark, ranking_metrics, regression_metrics
-from MLP.direct_cost.training import predict_costs
+from archive.MLP.direct_cost.dataset import prepare_data
+from archive.MLP.direct_cost.evaluation import load_grid_benchmark, ranking_metrics, regression_metrics
+from archive.MLP.direct_cost.training import predict_costs
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CONFIG = REPO_ROOT / "MLP/direct_cost/configs/run1.json"
+DEFAULT_CONFIG = REPO_ROOT / "archive/MLP/direct_cost/configs/run1.json"
 DEFAULT_OUTPUT = REPO_ROOT / "analysis/surrogate_diagnostics/outputs/direct_cost_run1_audit"
 
 

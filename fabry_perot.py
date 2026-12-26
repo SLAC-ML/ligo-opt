@@ -14,7 +14,7 @@ import finesse
 import perturbation
 from generators import optimized_lhs_roc_samples
 
-from GNN.GNN_utils import model_to_nx_port, append_graph_to_h5, kat_manipulation
+from archive.GNN.GNN_utils import model_to_nx_port, append_graph_to_h5, kat_manipulation
 from tqdm import tqdm
 from utils.finesse_base import base_kat
 from oracles import finesse_sim
@@ -131,4 +131,4 @@ def generate_initial_data(
 
 
 if __name__ == '__main__':
-    generate_initial_data('GNN/data/run6/base_25.h5', num_design_points=5)
+    generate_initial_data('archive/GNN/data/run6/base_25.h5', num_design_points=5)

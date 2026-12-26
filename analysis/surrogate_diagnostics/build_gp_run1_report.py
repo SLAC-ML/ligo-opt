@@ -19,7 +19,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-DATA = ROOT / 'GP/stencil/data/run1'
+DATA = ROOT / 'archive/GP/stencil/data/run1'
 SAVED = HERE / 'outputs/gp_stencil_run1'
 OUT = HERE / 'outputs/gp_stencil_run1_report'
 
@@ -190,7 +190,7 @@ def main():
     initial = result['best_verified']
     best = result['best_online']
     valid = [saved['base']['validation']] + [r['validation'] for r in rounds]
-    all_fits = [read(ROOT / 'GP/stencil/models/run1' / name) for name in
+    all_fits = [read(ROOT / 'archive/GP/stencil/models/run1' / name) for name in
                 ['base_fit.json'] + [f'round{i}_fit.json' for i in range(1, 41)]]
     # Fit files use the same schema as the embedded summary fit records.
     fits = [output for fit in all_fits for output in fit['outputs']]

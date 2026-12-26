@@ -5,7 +5,7 @@ import json
 import numpy as np
 import torch
 
-from MLP.abbot import run
+import run
 from MLP.abbot.method_comparison import compare, report
 
 
@@ -28,7 +28,7 @@ def main():
         rec = json.loads((folder / "summary.json").read_text())["extra_recommendation"]
         all_points = np.vstack([query, [rec["itm_roc_m"], rec["etm_roc_m"]]])
         if name == "greedy":
-            predict, _ = run.fit(points, labels, compare.SCALE, device, compare.BUDGET - compare.N_INIT)
+            predict, _ = run.fit(points, labels, compare.baseline_config()["delta_scale_w"], device, compare.BUDGET - compare.N_INIT)
             outputs = predict(all_points)[None]
         else:
             _, predict = compare.ensemble(points, labels, device)

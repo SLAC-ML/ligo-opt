@@ -183,7 +183,7 @@ def main():
     heading("Verification and reproducibility")
     count = summary["audit"].get("source_file_count", "all recorded")
     paragraph(f"All completed checkpoints, splits, target normalization, and selected losses were checked against saved records. {count} original source/result files remained unchanged during the shape audit. All five main fits and the separate probe are evaluated; the grid is an already examined development benchmark. No weights were updated, no PSO was run, and no new Finesse powers were calculated.")
-    paragraph("Regenerate with the repository's ligoopt Python: -m analysis.surrogate_diagnostics.direct_cost_shape_audit, then -m analysis.surrogate_diagnostics.build_direct_cost_run2_report. The standard analysis/direct_cost_mlp.py --config MLP/direct_cost/configs/run2.json --analyze-only command regenerates the original metric report; rerun this report builder afterward to restore the shape-focused interpretation.")
+    paragraph("Regenerate with the repository's ligoopt Python: -m analysis.surrogate_diagnostics.direct_cost_shape_audit, then -m analysis.surrogate_diagnostics.build_direct_cost_run2_report. The standard analysis/direct_cost_mlp.py --config archive/MLP/direct_cost/configs/run2.json --analyze-only command regenerates the original metric report; rerun this report builder afterward to restore the shape-focused interpretation.")
     md.extend(["[Executed run2 overview](results_overview_direct_cost_run2.ipynb) · [Shape audit evidence](outputs/direct_cost_run2_shape/summary.json)", ""])
     markup.append("<p><a href='results_overview_direct_cost_run2.ipynb'>Executed run2 overview</a> · <a href='outputs/direct_cost_run2_shape/summary.json'>Shape audit evidence</a></p>")
     for title, path in figures:

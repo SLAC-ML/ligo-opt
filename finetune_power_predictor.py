@@ -22,7 +22,7 @@ from tqdm import tqdm
 
 from torch_geometric.loader import DataLoader
 
-from GNN.power_predictor import build_power_predictor
+from archive.GNN.power_predictor import build_power_predictor
 from train_power_predictor import PowerDataset
 
 def add_weight(weight):

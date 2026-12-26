@@ -37,7 +37,7 @@ def _figures(prepared, original, audited, output):
     import matplotlib.pyplot as plt
     from matplotlib.colors import LogNorm
     from scipy.stats import rankdata
-    from MLP.direct_cost.evaluation import COST_COLOR_LIMITS, load_grid_benchmark
+    from archive.MLP.direct_cost.evaluation import COST_COLOR_LIMITS, load_grid_benchmark
 
     output.mkdir(parents=True, exist_ok=True)
     grid = load_grid_benchmark()
@@ -104,7 +104,7 @@ def _figures(prepared, original, audited, output):
 
 
 def main():
-    from MLP.direct_cost.dataset import prepare_data
+    from archive.MLP.direct_cost.dataset import prepare_data
     from scipy.spatial import Delaunay
 
     diagnostics = ROOT / "analysis/surrogate_diagnostics"
@@ -112,7 +112,7 @@ def main():
     audit_dir = diagnostics / "outputs/direct_cost_run1_audit"
     summary = json.loads((original_dir / "summary.json").read_text())
     audit = json.loads((audit_dir / "summary.json").read_text())
-    config = json.loads((ROOT / "MLP/direct_cost/configs/run1.json").read_text())
+    config = json.loads((ROOT / "archive/MLP/direct_cost/configs/run1.json").read_text())
     prepared = prepare_data(config)
     with np.load(original_dir / "predictions.npz", allow_pickle=False) as saved:
         original = {key: saved[key] for key in saved.files}

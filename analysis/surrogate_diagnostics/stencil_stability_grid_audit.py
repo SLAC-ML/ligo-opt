@@ -172,7 +172,7 @@ def plot_results(output, itm, etm, true, domain, predictions, models, cached_bes
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--cache", default="GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz")
+    parser.add_argument("--cache", default="archive/GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz")
     args = parser.parse_args(argv)
     output, cache_path = repo_path(args.output), repo_path(args.cache)
     if output.exists():

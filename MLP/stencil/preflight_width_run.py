@@ -23,7 +23,7 @@ def run_preflight(*, run_number=6, inspect_extra=None):
     else:
         from .width_run import validate_driver, validate_sources
     root = Path(__file__).resolve().parents[2]
-    loaded = runpy.run_path(str(root / 'run.py'), run_name='width_preflight_only')
+    loaded = runpy.run_path(str(root / 'archive/run.py'), run_name='width_preflight_only')
     driver = loaded['_prepare_new_run'].__globals__
     validate_driver(driver)
     production = (driver['DATA_DIR'], driver['MODEL_DIR'])

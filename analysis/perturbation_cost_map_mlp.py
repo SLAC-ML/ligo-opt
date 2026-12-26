@@ -71,7 +71,7 @@ def default_output_path(model_path, pd_name=DEFAULT_PD_NAME, cost_mode=None, *, 
 
 def full_mlp_cost(itm_roc, etm_roc, pd_name, predictor, *, full_cost_csv=None):
     """Compute the COST_MODE objective from nominal and four perturbed geometries."""
-    from GNN.GNN_utils import kat_manipulation
+    from utils.cavity_geometry import kat_manipulation
     from perturbation import calc_perturbed_params
     from utils.finesse_base import base_kat
     from utils import calc

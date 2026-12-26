@@ -56,9 +56,9 @@ def build_notebook():
         from IPython.display import display, Image, HTML, Markdown
 
         ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents]
-                    if (p / 'run.py').is_file() and (p / 'MLP/direct_cost').is_dir())
-        DATA = ROOT / 'MLP/direct_cost/data/run2'
-        MODELS = ROOT / 'MLP/direct_cost/models/run2'
+                    if (p / 'run.py').is_file() and (p / 'archive/MLP/direct_cost').is_dir())
+        DATA = ROOT / 'archive/MLP/direct_cost/data/run2'
+        MODELS = ROOT / 'archive/MLP/direct_cost/models/run2'
         OUTPUT = ROOT / 'analysis/surrogate_diagnostics/outputs/direct_cost_run2'
         SHAPE = OUTPUT.parent / 'direct_cost_run2_shape'
         summary = json.loads((OUTPUT / 'summary.json').read_text())
@@ -136,7 +136,7 @@ def build_notebook():
                 'minimum_cost': float(targets[f'{split}_cost'].min()),
                 'maximum_cost': float(targets[f'{split}_cost'].max())}
                for split in ('train', 'validation')])
-        with np.load(ROOT / 'MLP/direct_cost/data/run1/targets.npz', allow_pickle=False) as run1_targets:
+        with np.load(ROOT / 'archive/MLP/direct_cost/data/run1/targets.npz', allow_pickle=False) as run1_targets:
             unchanged = all(targets[key].dtype == run1_targets[key].dtype
                             and targets[key].shape == run1_targets[key].shape
                             and targets[key].tobytes() == run1_targets[key].tobytes()

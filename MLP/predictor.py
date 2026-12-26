@@ -24,7 +24,7 @@ class MLPPowerPredictor:
 
     @staticmethod
     def _beam_q_values(kat):
-        """Return node q values in the same format as the GNN/PSO interface.
+        """Return node q values in the same format as the archive/GNN/PSO interface.
 
         A perturbation's ``gauss`` setting is already on kat, so beam_trace
         respects its fixed nominal input q. Stability must be checked first:

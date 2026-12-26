@@ -1,6 +1,6 @@
 # Prepared stencil run7: 64-by-64 Monte Carlo dropout
 
-The current `run.py` selects `MLP_VARIANT="stencil"`, `RUN_NUMBER=7`:
+The current `archive/run.py` selects `MLP_VARIANT="stencil"`, `RUN_NUMBER=7`:
 
 ```text
 [ITM_Rc, ETM_Rc] -> Linear(2,64) -> SiLU -> Dropout(p=0.1)
@@ -19,7 +19,7 @@ and exact dropout-off predictions.
 From `/home/xuesi.ma/ligo-opt`:
 
 ```bash
-/home/xuesi.ma/.conda/envs/ligoopt/bin/python run.py
+/home/xuesi.ma/.conda/envs/ligoopt/bin/python -m archive.run
 ```
 
 Preparation does not start the experiment. Repeat the real-data preflight with:
@@ -161,4 +161,4 @@ If only HTML conversion failed, render the existing Markdown directly:
   --template analysis/surrogate_diagnostics/RUN3_FINDINGS.html
 ```
 
-Do not restart `run.py` or recompute the diagnostics to repair this last step.
+Do not restart `archive/run.py` or recompute the diagnostics to repair this last step.

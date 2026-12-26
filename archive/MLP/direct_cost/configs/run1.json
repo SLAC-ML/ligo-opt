@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "run_name": "direct_cost_run1",
+  "sources": {
+    "base_data": "MLP/stencil/data/run4/base_500.h5",
+    "supplemental_training_data": "MLP/stencil/data/run4/initial_extra_train_85.h5",
+    "role_manifest": "MLP/stencil/experiments/run4/manifest.json",
+    "reference_checkpoint": "MLP/stencil/models/run4/base_500_stencil.pt",
+    "initial_samples": "MLP/stencil/data/run4/initial_samples.csv"
+  },
+  "expected_sha256": {
+    "base_data": "66af0fc0f0122d9119e69436ab6f732308eb45ea530150564eae603758dd721d",
+    "supplemental_training_data": "8e661bdf5f6bfa6abc3f855e07ca45abcd95b25833a14393db867ad0cfd41b18",
+    "role_manifest": "9389014af5a3d0b008bac9f2f9362c93ede0ff5521ea41a4165a52bb45fa45b4",
+    "reference_checkpoint": "a5381dad26ff06404c808c8ce27284ef9ef62c6aef1bbfafdce4e32fda9a349a",
+    "initial_samples": "675972b6b00ecbc2a8e6b9aa27e72cc9ff5a2467465a76b6e8f4f29515e63a8f"
+  },
+  "seeds": [9302, 9303, 9304, 9305, 9306],
+  "training": {
+    "epochs": 1000,
+    "updates_per_epoch": 13,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "hidden_sizes": [64, 64],
+    "print_interval": 50
+  },
+  "capacity_probe": {"enabled": true, "seed": 9302, "epochs": 5000},
+  "runtime": {"device": "auto", "cpu_threads": 1},
+  "paths": {
+    "data_dir": "archive/MLP/direct_cost/data/run1",
+    "models_dir": "archive/MLP/direct_cost/models/run1",
+    "output_dir": "analysis/surrogate_diagnostics/outputs/direct_cost_run1",
+    "report_md": "analysis/surrogate_diagnostics/DIRECT_COST_RUN1_FINDINGS.md",
+    "report_html": "analysis/surrogate_diagnostics/DIRECT_COST_RUN1_FINDINGS.html",
+    "grid": "analysis/surrogate_diagnostics/outputs/stencil_run4_grid/cost_grids.npz"
+  }
+}

@@ -55,7 +55,7 @@ ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / 'run.py').is_fi
 DIAGNOSTICS = ROOT / 'analysis/surrogate_diagnostics'
 SAVED = DIAGNOSTICS / 'outputs/gp_stencil_run1'
 REPORT = DIAGNOSTICS / 'outputs/gp_stencil_run1_report'
-RUN = ROOT / 'GP/stencil/data/run1'
+RUN = ROOT / 'archive/GP/stencil/data/run1'
 summaries = {name: json.loads((SAVED / name / 'summary.json').read_text())
              for name in ('base', 'final')}
 result = json.loads((RUN / 'final_result.json').read_text())

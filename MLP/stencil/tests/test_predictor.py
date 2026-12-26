@@ -193,7 +193,7 @@ class StencilPredictorTests(unittest.TestCase):
             self.assertAlmostEqual(stencil_cost(result, DETECTOR, nominal_only=True), 0.01)
 
     def test_real_beam_trace_policy_matches_fresh_scalar_geometries(self):
-        from GNN.GNN_utils import kat_manipulation
+        from utils.cavity_geometry import kat_manipulation
         from perturbation import calc_perturbed_params
         from utils.finesse_base import gnn_base_kat
 

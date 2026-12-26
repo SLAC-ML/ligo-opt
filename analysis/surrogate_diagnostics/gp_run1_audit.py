@@ -23,12 +23,12 @@ sys.path.insert(0, str(ROOT))
 import numpy as np
 from scipy.stats import spearmanr
 
-from GP.stencil.data import OUTPUT_NAMES, load_feedback, targets_from_powers
-from GP.stencil.evaluation import cost_shape_metrics, objective_costs, uncertainty_coverage
+from archive.GP.stencil.data import OUTPUT_NAMES, load_feedback, targets_from_powers
+from archive.GP.stencil.evaluation import cost_shape_metrics, objective_costs, uncertainty_coverage
 
 OUT = ROOT / "analysis/surrogate_diagnostics/outputs/gp_stencil_run1_audit"
-DATA = ROOT / "GP/stencil/data/run1"
-MODELS = ROOT / "GP/stencil/models/run1"
+DATA = ROOT / "archive/GP/stencil/data/run1"
+MODELS = ROOT / "archive/GP/stencil/models/run1"
 EVAL = ROOT / "analysis/surrogate_diagnostics/outputs/gp_stencil_run1"
 POWER_NAMES = ("nominal", "ITM_plus", "ITM_minus", "ETM_plus", "ETM_minus")
 
@@ -118,7 +118,7 @@ def grid_metrics(stage, saved):
 
 
 def main():
-    config_path = ROOT / "GP/stencil/configs/run1.json"
+    config_path = ROOT / "archive/GP/stencil/configs/run1.json"
     config = read_json(config_path)
     source_paths = [config_path, Path(__file__).resolve()]
     source_paths += [ROOT / value for value in config["sources"].values()]

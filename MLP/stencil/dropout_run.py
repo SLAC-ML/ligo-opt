@@ -34,7 +34,7 @@ def build_plan(repo_root):
     provenance['source_files'][str(reference.resolve())] = sha256(reference)
     for stage, name in [('base', 'base_500_stencil.pt'), ('final', 'stencil_predictor_finetuned_round40.pt')]:
         provenance['comparison_checkpoint_sha256'][f'stencil_run6_{stage}'] = sha256(root / 'MLP/stencil/models/run6' / name)
-    grid = root / 'GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz'
+    grid = root / 'archive/GNN/data/subspace/full_cost_map_finesse_p_ITM_p2_i_50x50.npz'
     return {
         'schema_version': 1, 'experiment': 'stencil_run7_mc_dropout',
         'primary_baseline': 'stencil_run4', 'feature_mode': ROC_MODE,

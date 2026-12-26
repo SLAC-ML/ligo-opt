@@ -10,6 +10,7 @@ from pathlib import Path
 import finesse
 import numpy as np
 
+from utils.cavity_geometry import trace_nominal_features
 from utils.cavity_stability import stable_stencil_mask
 
 ROC_MODE = 'rocs_v1'
@@ -68,29 +69,6 @@ def validate_feature_config(config, base_kat=None):
     if config != expected:
         raise ValueError('Beam feature configuration differs from the supported/live optical model.')
     return config
-
-
-def trace_nominal_features(kat):
-    """Return q, two radii and diagnostic using exactly one unforced trace."""
-    try:
-        if not kat.cavArm.is_stable:
-            raise ValueError('Nominal geometry is unstable.')
-        trace = kat.beam_trace()
-        q = complex(trace.get('ITM.p1.i').qx)
-        radii = []
-        for node in ('ITM.p2.o', 'ETM.p1.i'):
-            beam = trace.get(node)
-            wx, wy = float(beam.qx.w), float(beam.qy.w)
-            if not np.isfinite([wx, wy]).all() or min(wx, wy) <= 0:
-                raise ValueError(f'Invalid beam radius at {node}.')
-            if not np.isclose(wx, wy, rtol=1e-9, atol=1e-12):
-                raise ValueError(f'Beam recipe requires axisymmetry at {node}.')
-            radii.append(wx)
-        if not np.isfinite([q.real, q.imag]).all() or q.imag <= 0:
-            raise ValueError('Invalid nominal input q.')
-        return q, np.asarray(radii, dtype=np.float64), None
-    except Exception as exc:
-        return 0j, np.full(2, np.nan), str(exc)
 
 
 def encode_inputs(raw_rocs, radii=None, *, feature_mode=ROC_MODE):

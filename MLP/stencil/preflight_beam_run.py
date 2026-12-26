@@ -21,7 +21,7 @@ from .training import train_base_power_predictor
 
 def run_preflight():
     root = Path(__file__).resolve().parents[2]
-    driver = runpy.run_path(str(root/'run.py'), run_name='beam_preflight_only')
+    driver = runpy.run_path(str(root/'archive/run.py'), run_name='beam_preflight_only')
     if not driver['STENCIL_BEAM_ENABLED'] or driver['RUN_NUMBER'] != 5:
         raise ValueError('Driver must select the prepared stencil run5.')
     for directory in (driver['DATA_DIR'], driver['MODEL_DIR']):

@@ -18,7 +18,7 @@ import networkx as nx
 import numpy as np
 import torch
 
-from GNN.GNN_utils import kat_manipulation
+from utils.cavity_geometry import kat_manipulation
 from MLP.checkpoint import load_checkpoint, save_checkpoint
 from MLP.data import PowerDataset
 from MLP.model import build_power_predictor

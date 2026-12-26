@@ -78,7 +78,7 @@ surfaces, fine ROC cuts, and gradient plots with
 raw-output scales; geometric-mask gaps are identified separately from NN slopes.
 
 The stencil run4 analysis is [STENCIL_RUN4_FINDINGS.html](STENCIL_RUN4_FINDINGS.html),
-with [written findings](STENCIL_RUN4_FINDINGS.md) and an
+with [written findings](../../archive/stencil/STENCIL_RUN4_FINDINGS.md) and an
 [executed overview notebook](results_overview_stencil_run4.ipynb). It compares
 the stable-training replenishment experiment with stencil runs 1–3 on saved
 trajectories, the same validation and feedback labels, seventeen supplemental
@@ -479,7 +479,7 @@ always selecting new output directories.
 ## Stencil run 1: geometry-to-five-response model
 
 Open [STENCIL_RUN1_FINDINGS.html](STENCIL_RUN1_FINDINGS.html) for the standalone
-report, [STENCIL_RUN1_FINDINGS.md](STENCIL_RUN1_FINDINGS.md) for its source, and
+report, [STENCIL_RUN1_FINDINGS.md](../../archive/stencil/STENCIL_RUN1_FINDINGS.md) for its source, and
 [results_overview_stencil_run1.ipynb](results_overview_stencil_run1.ipynb) for the
 executed plots and tables. This run uses `MLP/stencil/data/run1` and
 `MLP/stencil/models/run1`, independently of historical pointwise MLP run1.
@@ -523,7 +523,7 @@ evidence for sharing.
 ## Stencil run 2: response-scale multiplier 0.1
 
 Open [STENCIL_RUN2_FINDINGS.html](STENCIL_RUN2_FINDINGS.html),
-[STENCIL_RUN2_FINDINGS.md](STENCIL_RUN2_FINDINGS.md), or the executed
+[STENCIL_RUN2_FINDINGS.md](../../archive/stencil/STENCIL_RUN2_FINDINGS.md), or the executed
 [results_overview_stencil_run2.ipynb](results_overview_stencil_run2.ipynb).
 The primary comparison is stencil run2 versus stencil run1, with the same
 initial labels, split, float64 model, budgets, λ = 10, and recorded PSO seed

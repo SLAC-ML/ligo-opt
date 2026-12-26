@@ -55,7 +55,7 @@ MAX_WORKERS = 60
 from utils.detectors import POWER_DETECTOR
 
 DEFAULT_PD_NAME = POWER_DETECTOR
-OUTPUT_DIRECTORY = REPO_ROOT / "GNN/data/subspace"
+OUTPUT_DIRECTORY = REPO_ROOT / "archive/GNN/data/subspace"
 DEFAULT_SAVE_EVERY = 10
 
 
@@ -63,7 +63,7 @@ def _full_finesse_output(itm_roc: float, etm_roc: float, fixed_q=None):
     """Run one full Finesse simulation and return names, powers, and ITM q."""
     # Imports are local so --help and argument errors do not initialize Finesse.
     # In each persistent worker Python caches these modules after its first task.
-    from GNN.GNN_utils import kat_manipulation
+    from utils.cavity_geometry import kat_manipulation
     from utils.finesse_base import base_kat
     from oracles import finesse_sim
 
@@ -212,7 +212,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--output",
         type=Path,
         default=None,
-        help="checkpoint/result .npz file (default: GNN/data/subspace/<COST_MODE>_cost_map_finesse_<DETECTOR>_50x50.npz)",
+        help="checkpoint/result .npz file (default: archive/GNN/data/subspace/<COST_MODE>_cost_map_finesse_<DETECTOR>_50x50.npz)",
     )
     parser.add_argument(
         "--pd-name",

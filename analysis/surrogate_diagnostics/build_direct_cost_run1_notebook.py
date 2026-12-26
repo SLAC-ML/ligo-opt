@@ -57,9 +57,9 @@ def build_notebook():
         from IPython.display import display, Image, HTML, Markdown
 
         ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents]
-                    if (p / 'run.py').is_file() and (p / 'MLP/direct_cost').is_dir())
-        DATA = ROOT / 'MLP/direct_cost/data/run1'
-        MODELS = ROOT / 'MLP/direct_cost/models/run1'
+                    if (p / 'run.py').is_file() and (p / 'archive/MLP/direct_cost').is_dir())
+        DATA = ROOT / 'archive/MLP/direct_cost/data/run1'
+        MODELS = ROOT / 'archive/MLP/direct_cost/models/run1'
         OUTPUT = ROOT / 'analysis/surrogate_diagnostics/outputs/direct_cost_run1'
         summary = json.loads((OUTPUT / 'summary.json').read_text())
         audit_path = OUTPUT.parent / 'direct_cost_run1_audit/summary.json'
